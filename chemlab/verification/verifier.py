@@ -50,7 +50,13 @@ def verify(
             route_hash=digest({"invalid_source_representation": repr(serialized)}),
             target=target,
             stock_ref=config.stock_ref,
+            policy=(
+                "verification-v1.3"
+                if config.forward_profile == "round-trip-required"
+                else "verification-v1.2"
+            ),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status="rejected",
             forward_status="incomplete",
             checks=(Check(name="schema", status="fail", reason=f"noncanonical_input: {exc}"),),
@@ -92,7 +98,15 @@ def verify(
             route_hash=route_hash,
             target=target,
             stock_ref=config.stock_ref,
+            # A required round trip is a stronger instrument, so it is recorded
+            # as its own policy rather than silently changing v1.2's meaning.
+            policy=(
+                "verification-v1.3"
+                if config.forward_profile == "round-trip-required"
+                else "verification-v1.2"
+            ),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status=structural,
             forward_status=forward_status,
             checks=tuple(checks),
@@ -109,7 +123,15 @@ def verify(
             route_hash=route_hash,
             target=target,
             stock_ref=config.stock_ref,
+            # A required round trip is a stronger instrument, so it is recorded
+            # as its own policy rather than silently changing v1.2's meaning.
+            policy=(
+                "verification-v1.3"
+                if config.forward_profile == "round-trip-required"
+                else "verification-v1.2"
+            ),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status="rejected",
             forward_status="incomplete",
             checks=(Check(name="schema", status="fail", reason=str(exc)),),
@@ -353,11 +375,18 @@ def verify(
                 f"forward:{step.id}",
                 "not_checked",
                 "structural_failure_or_missing_binding",
-                mandatory=False,
+                # Short-circuited on purpose. Under a required round trip the
+                # skipped check still counts, so a missing binding cannot pass.
+                mandatory=config.forward_profile == "round-trip-required",
             )
             precedent[step.id] = {"status": "not_checked"}
         else:
-            result = forward_check(forward, candidates[step.id], config.forward_k)
+            result = forward_check(
+                forward,
+                candidates[step.id],
+                config.forward_k,
+                mandatory=config.forward_profile == "round-trip-required",
+            )
             checks.append(result.model_copy(update={"name": f"forward:{step.id}"}))
             precedent[step.id] = precedent_lookup(
                 store, config.corpus_ref, candidates[step.id], templates.get(step.id)

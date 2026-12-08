@@ -52,7 +52,13 @@ def load_stock(store: Store, ref: str, _ancestors: frozenset[str] = frozenset())
     return stock
 
 
-def forward_check(service: ModelService | None, candidate: Candidate, k: int) -> Check:
+def forward_check(
+    service: ModelService | None,
+    candidate: Candidate,
+    k: int,
+    *,
+    mandatory: bool = False,
+) -> Check:
     inputs: dict[str, Any] = {
         "product": candidate.product.canonical_smiles,
         "precursors": [m.canonical_smiles for m in candidate.precursors],
@@ -63,7 +69,7 @@ def forward_check(service: ModelService | None, candidate: Candidate, k: int) ->
             name="forward",
             status="not_checked",
             reason="forward_model_not_configured",
-            mandatory=False,
+            mandatory=mandatory,
             inputs=inputs,
         )
     try:
@@ -91,7 +97,7 @@ def forward_check(service: ModelService | None, candidate: Candidate, k: int) ->
             name="forward",
             status=status,
             reason=reason,
-            mandatory=False,
+            mandatory=mandatory,
             inputs=inputs,
             evidence=(ref,),
             settings={
@@ -106,7 +112,7 @@ def forward_check(service: ModelService | None, candidate: Candidate, k: int) ->
             name="forward",
             status="error",
             reason="forward_execution_error",
-            mandatory=False,
+            mandatory=mandatory,
             inputs=inputs,
             settings={"error": str(exc)},
         )

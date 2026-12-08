@@ -275,6 +275,7 @@ class RunConfig(Record):
     actual_inference_limit: int | None = Field(default=None, gt=0)
     time_limit_seconds: float | None = Field(default=None, gt=0)
     mapping_profile: Literal["auxiliary", "mapping-required"] = "auxiliary"
+    forward_profile: Literal["auxiliary", "round-trip-required"] = "auxiliary"
     full_diagnostics: bool = False
     seed: int
     knowledge_ref: str | None = None
@@ -286,6 +287,12 @@ class RunConfig(Record):
             raise ValueError("Reported-precedent expansion requires a bound reaction library")
         return self
 
+    @model_validator(mode="after")
+    def forward_binding(self) -> RunConfig:
+        if self.forward_profile == "round-trip-required" and not self.forward_manifest:
+            raise ValueError("A required forward round trip needs a forward model")
+        return self
+
     @model_serializer(mode="wrap")
     def preserve_legacy_encoding(self, handler):
         # An unused precedent policy must not change existing run content addresses.
@@ -294,6 +301,8 @@ class RunConfig(Record):
             data.pop("knowledge_ref", None)
         if data.get("precedent_policy") == "disabled":
             data.pop("precedent_policy", None)
+        if data.get("forward_profile") == "auxiliary":
+            data.pop("forward_profile", None)
         return data
 
 
@@ -301,15 +310,25 @@ class VerificationReport(Record):
     route_hash: str
     target: str
     stock_ref: str
-    policy: Literal["verification-v1", "verification-v1.1", "verification-v1.2"] = (
-        "verification-v1.2"
-    )
+    policy: Literal[
+        "verification-v1", "verification-v1.1", "verification-v1.2", "verification-v1.3"
+    ] = "verification-v1.2"
     mapping_profile: Literal["auxiliary", "mapping-required"]
+    forward_profile: Literal["auxiliary", "round-trip-required"] = "auxiliary"
     structural_status: Literal["verified", "rejected", "unresolved"]
     forward_status: Literal["consistent", "conflict", "incomplete", "not_applicable"]
     checks: tuple[Check, ...]
     mapping_coverage: dict[str, int]
     precedent: dict[str, Any]
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_encoding(self, handler):
+        # An auxiliary forward profile is the historical behaviour and must not
+        # move the content address of a report produced under it.
+        data = handler(self)
+        if data.get("forward_profile") == "auxiliary":
+            data.pop("forward_profile", None)
+        return data
 
 
 class SearchResult(Record):
