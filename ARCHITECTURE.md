@@ -48,6 +48,14 @@ The external contract remains decoded product/precursor SMILES, original
 precursor occurrences, finite scores with declared meaning, and optional
 template IDs/mapping. Raw output is persisted before planner deduplication.
 
+A molecule the provider declines is distinct from a provider that failed. A
+decline is a property of the input under that checkpoint: the molecule yields no
+precursors, the branch ends, and the count of declined expansions is recorded so
+reduced coverage is never inferred from a missing route. A failure still stops
+the search. Model-facing spelling is adaptable where the adaptation is proved
+identity-preserving per molecule; information-losing preprocessing is not
+admitted to the baseline.
+
 Python providers load once per worker. Command providers provide an isolated
 JSON interface for incompatible runtimes. Native Syntheseus providers use the
 public model call path. A deterministic template-library provider can enumerate
