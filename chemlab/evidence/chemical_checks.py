@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from chemlab.adapters import valence_boundary
 from chemlab.chemistry.identity import mapping_status
 from chemlab.evidence.reaction_diagnostics import atom_inventory, mapped_edits
 from chemlab.evidence.reaction_library import ReactionLibrary, reaction_input
@@ -11,7 +12,7 @@ from chemlab.evidence.reaction_templates import ContextLibrary
 from chemlab.records import digest
 
 POLICY: dict[str, Any] = {
-    "version": "reaction-evidence-obligations-v1",
+    "version": "reaction-evidence-obligations-v2",
     "identity": "identity-v1",
     "atom_origin": "Heavy elements and explicitly labelled isotopes require a listed source",
     "stoichiometry": "Unknown; counts alone cannot reject when coefficients are absent",
@@ -22,6 +23,18 @@ POLICY: dict[str, Any] = {
     "dependency_timeout_seconds": 10,
     "conditions": "Excluded; contextual feasibility and selectivity remain unresolved",
     "acceptance": "Observation only; existing structural and forward contracts unchanged",
+    "structural_isolability": (
+        "Encoded strain and antiaromaticity findings with ring-size guards; "
+        "contradicts an isolable-species claim only"
+    ),
+    "stoichiometric_closure": (
+        "Observation; precursor excess is ordinary because by-products are unlisted"
+    ),
+    "mapped_product_provenance": ("A self-consistent complete map must source every product atom"),
+    "elementary_mechanism": (
+        "Encoded polar steps only; an unfound mechanism supports no conclusion"
+    ),
+    "external_engine": valence_boundary.provenance(),
 }
 
 
@@ -73,11 +86,21 @@ def assess_reaction(
             "reason": "no_complete_condition_free_chemical_oracle",
         },
     }
+    external = valence_boundary.assess(
+        query["product"],
+        tuple(query["precursors"]),
+        mapped_reaction=mapping.get("mapped_reaction") if mapping["status"] == "pass" else None,
+    )
+    checks["external_engine"] = external
+    for name, entry in external.get("checks", {}).items():
+        checks[name] = entry
+    external_contradictions = valence_boundary.contradictions(external)
     contradiction = bool(
         inventory.get("elements_without_listed_source")
         or inventory.get(
             "isotope_labels_without_listed_source",
         )
+        or external_contradictions
     )
     checks["listed_atom_sources"] = {
         "status": "fail"
@@ -148,11 +171,15 @@ def assess_reaction(
         "policy_hash": digest(POLICY),
         "checks": checks,
         "evidence_outcome": outcome,
+        "external_contradictions": external_contradictions,
         "chemical_feasibility": "unresolved",
         "interpretation": (
             "Support means reported precedent or source-derived structural analogy. "
-            "Contradiction concerns represented atom-source obligations, "
-            "not universal infeasibility. Missing precedent is not a failed reaction; "
-            "mapping errors cannot supply edit evidence."
+            "Contradiction concerns represented atom-source obligations, an element the "
+            "product needs that nothing listed supplies, or a species that cannot be "
+            "isolated; it is not universal infeasibility. Each contradiction is bounded "
+            "by the scope recorded beside it. Missing precedent is not a failed reaction; "
+            "mapping errors cannot supply edit evidence. An unfound mechanism supports "
+            "no conclusion."
         ),
     }
