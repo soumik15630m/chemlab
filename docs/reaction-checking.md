@@ -177,3 +177,14 @@ performed. The original route replay in
 `evaluation/reports/user-chemical-replay-2026-10-31/` found 4 supported and 18
 unresolved distinct reactions. Every one of its 14 routes still has unresolved
 steps. It does not identify all the user-labelled incorrect routes.
+
+What each finding is worth was measured separately and is recorded in
+`evaluation/reports/evidence-discrimination-2026-12-09/`. On the development
+partition a contradiction is 31.8 times commoner on expert-implausible
+proposals than on expert-plausible ones, and it is the only finding in the
+engine with discriminative power: support appears on 1 of 406 plausible
+proposals and on none of 408 implausible ones, and unresolved is 0.85, meaning
+very nearly uninformative. 344 of 408 expert-implausible proposals end
+unresolved because no check is capable of objecting to them. A likelihood ratio
+there is discriminative power against an expert judgment, not evidence of
+chemical truth.
