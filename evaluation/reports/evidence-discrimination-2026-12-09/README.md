@@ -165,6 +165,40 @@ no stated conditions. And fresh inference is not promised bit-identical across
 devices or software versions; the recorded predictions in the run store are what
 replays.
 
+## Does skeleton provenance separate the labels?
+
+Valence's skeleton rule reports what a step builds: bonds the listed precursors
+do not account for, rings closed here, product atoms no precursor can source.
+It emits an estimate and refutes nothing, because bond formation is what a
+reaction does. Whether a caller should rank on those numbers is a separate
+question, and it was asked with one predicate declared before the run:
+`atoms_unsourced > 0`, the qualitative statement that the product contains heavy
+atoms no listed precursor accounts for at all. Zero is the only non-arbitrary
+cut, so nothing here is tuned.
+
+| Quantity | Expert-implausible | Expert-plausible |
+| --- | ---: | ---: |
+| `atoms_unsourced > 0` | 234 / 408 (57.4%) | 144 / 406 (35.5%) |
+| mean `atoms_unsourced` | 1.78 | 1.01 |
+| mean `formed_bonds` | 2.66 | 1.83 |
+| mean `new_rings` | 0.26 | 0.14 |
+| undecided rows | 0 | 0 |
+
+The likelihood ratio is 1.62, against 31.8 for a deterministic contradiction.
+The predicate leans the right way and leans weakly: more than a third of the
+chemistry an expert calls plausible trips it, which is what unlisted reagents
+look like from inside a rule that can only see what it was handed. So the
+answer is no - these numbers do not belong in a ranking, and the rule stays an
+estimate that a reader can look at. Every row decided within the pinned MCS
+caps, so the measurement is not an artifact of search exhaustion.
+
+Adding the rule also changed nothing it should not have. Re-running the check
+ratios with the new ruleset reproduces every count exactly - contradiction
+64 / 408 against 2 / 406, `element_sourcing` 19 / 408 against 0 / 406 - while
+the evidence policy hash moves from `68d2fceed234` to `4acf4597388a` because
+the obligation list gained two reported findings. A rule that reports and does
+not refute must leave the refutation rates alone, and it does.
+
 ## Files
 
 - `development-check-ratios.json` - per-check and per-outcome ratios, corpus
@@ -175,3 +209,9 @@ replays.
 - `development-uncaught.json` - the proposals no rule can object to, ranked by
   transformation signature, produced by
   `scripts/mine_uncaught_implausible.py`.
+- `development-skeleton-provenance.json` - the skeleton distributions and the
+  declared predicate, produced by
+  `scripts/measure_skeleton_discrimination.py`.
+- `development-check-ratios-skeleton.json` - the check ratios re-run under the
+  ruleset that includes the skeleton rules, for comparison with
+  `development-check-ratios.json`.
