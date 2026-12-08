@@ -5,6 +5,33 @@ is isolated in project-owned adapters and must pass contract tests against the
 pinned versions. Changes here are not automatically safe because upstream is
 widely used.
 
+## valence-chem - external chemistry engine, consumed through one boundary
+
+Valence is a separate project, not published to an index. The required revision
+is commit `cb3b8b4af96f0404251340f386de9904758af475` on its `main` branch,
+ruleset `valence-ruleset-0.3.0`, boundary `valence-verdict-v1`. `valence-chem`
+is declared as a dependency because `chemlab.evidence.chemical_checks` imports
+it unconditionally; the revision is recorded here rather than as a resolvable
+pin because there is no index entry to pin against.
+
+Adaptation:
+
+- `chemlab/adapters/valence_boundary.py` is the only module that imports it, and
+  it imports only the `verdict` boundary plus `assess_reaction`. Nothing reaches
+  into a layer module.
+- The adapter pins the interpreted ruleset major version and refuses to
+  interpret a verdict from outside it, because an added refuting rule upstream
+  can turn a previously consistent claim into a refuted one.
+- Verdict kinds are translated into ChemLab check shapes with the scope text
+  carried through. Only `element_sourcing` and `structural_isolability` may
+  contribute a contradiction; every other finding is an observation.
+- A crash inside the engine becomes an `error` status and can never become
+  positive evidence.
+
+Validation: `tests/test_valence_boundary.py` holds the translation, the
+contradiction set, the boundary refusal and the policy contents against the
+installed revision.
+
 ## Syntheseus 0.9.0 - deterministic occurrence-tree integration
 
 Observed in the installed implementation: graph expansion iterates over

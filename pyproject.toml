@@ -11,7 +11,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
   "rdkit", "rdchiral", "syntheseus", "pydantic>=2", "fastapi", "uvicorn", "reportlab==5.1.0",
-  "py7zr==1.1.4", "pebble==5.2.3"
+  "py7zr==1.1.4", "pebble==5.2.3", "valence-chem"
 ]
 
 [project.optional-dependencies]
