@@ -72,7 +72,7 @@ class ModelManifest(Record):
     checkpoint_hash: str
     training_provenance: str
     license: str
-    preprocessing: Literal["identity", "remove_stereo"] = "identity"
+    preprocessing: Literal["identity", "remove_stereo", "bare_organic_spelling"] = "identity"
     supported_atomic_numbers: tuple[int, ...] | None = None
     score_semantics: Literal["probability", "negative_log_cost", "cost"]
     score_direction: Literal["higher", "lower"]

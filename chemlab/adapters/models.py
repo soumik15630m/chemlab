@@ -22,6 +22,7 @@ from chemlab.adapters.sdk import (
     validate_files,
     validate_tokenization,
 )
+from chemlab.adapters.spelling import bare_organic_spelling
 from chemlab.chemistry import require_molecule, require_stable_molecule
 from chemlab.records import (
     Candidate,
@@ -210,6 +211,8 @@ class ModelService:
         if self.manifest.preprocessing == "remove_stereo":
             Chem.RemoveStereochemistry(molecule)
             return Chem.MolToSmiles(molecule)
+        if self.manifest.preprocessing == "bare_organic_spelling":
+            return bare_organic_spelling(mol.canonical_smiles)
         return mol.canonical_smiles
 
     def settings(self) -> dict[str, Any]:

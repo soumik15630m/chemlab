@@ -86,10 +86,7 @@ def test_an_unpinned_target_source_is_refused(tmp_path):
 def test_a_stocked_target_is_excluded_rather_than_counted(tmp_path):
     path = tmp_path / "labelled.csv"
     path.write_text(
-        "reaction_smiles,expert_score\n"
-        "CCO>>CCOC(C)=O,1\n"
-        "CCO>>CC(=O)O,1\n"
-        "CCO>>CCCCO,0\n"
+        "reaction_smiles,expert_score\nCCO>>CCOC(C)=O,1\nCCO>>CC(=O)O,1\nCCO>>CCCCO,0\n"
     )
     # Availability is not synthesis: a target already in stock is not a target.
     chosen = targets(path, frozenset({"CC(=O)O"}), allow_unpinned=True)
@@ -98,12 +95,7 @@ def test_a_stocked_target_is_excluded_rather_than_counted(tmp_path):
 
 def test_targets_are_canonical_and_deduplicated(tmp_path):
     path = tmp_path / "labelled.csv"
-    path.write_text(
-        "reaction_smiles,expert_score\n"
-        "X>>C(C)(C)O,1\n"
-        "Y>>CC(C)O,1\n"
-        "Z>>c1ccccc1,1\n"
-    )
+    path.write_text("reaction_smiles,expert_score\nX>>C(C)(C)O,1\nY>>CC(C)O,1\nZ>>c1ccccc1,1\n")
     chosen = targets(path, frozenset(), allow_unpinned=True)
     # The two spellings of propan-2-ol are one target, and order is determined.
     assert chosen == ["CC(C)O", "c1ccccc1"]

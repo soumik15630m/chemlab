@@ -50,7 +50,9 @@ class Application:
                 "Baseline search requires a fixed realization; "
                 "independent stochastic search is not configured"
             )
-        if backward.preprocessing != "identity":
+        # Re-spelling is admissible because every substitution is kept only if
+        # the string still parses to the same identity; stereo removal is not.
+        if backward.preprocessing not in ("identity", "bare_organic_spelling"):
             raise ValueError(
                 "Information-losing backward preprocessing is unsupported by the baseline"
             )
