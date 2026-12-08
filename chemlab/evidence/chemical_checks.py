@@ -12,7 +12,7 @@ from chemlab.evidence.reaction_templates import ContextLibrary
 from chemlab.records import digest
 
 POLICY: dict[str, Any] = {
-    "version": "reaction-evidence-obligations-v2",
+    "version": "reaction-evidence-obligations-v3",
     "identity": "identity-v1",
     "atom_origin": "Heavy elements and explicitly labelled isotopes require a listed source",
     "stoichiometry": "Unknown; counts alone cannot reject when coefficients are absent",
@@ -31,6 +31,14 @@ POLICY: dict[str, Any] = {
         "Observation; precursor excess is ordinary because by-products are unlisted"
     ),
     "mapped_product_provenance": ("A self-consistent complete map must source every product atom"),
+    "skeleton_provenance": (
+        "Observation; which product bonds and rings no listed precursor accounts "
+        "for. Bond formation is what a reaction does and is never a contradiction"
+    ),
+    "precursor_roles": (
+        "Observation; a listed precursor contributing no product atom acts as a "
+        "reagent in this step, which is ordinary"
+    ),
     "elementary_mechanism": (
         "Encoded polar steps only; an unfound mechanism supports no conclusion"
     ),

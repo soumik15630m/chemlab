@@ -55,6 +55,8 @@ REPORTED: dict[str, str] = {
     "L1.redox.electrons": "carbon_redox",
     "L1.charge.net": "formal_charge",
     "L1.provenance.atom_map": "mapped_product_provenance",
+    "L1.provenance.skeleton": "skeleton_provenance",
+    "L2.role.contribution": "precursor_roles",
     "L2.structure.isolable": "structural_isolability",
     "L3.mechanism.elementary_path": "elementary_mechanism",
 }

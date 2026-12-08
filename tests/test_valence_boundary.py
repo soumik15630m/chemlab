@@ -111,13 +111,15 @@ def test_impossible_claims_are_contradicted_with_a_named_cause(label):
 
 
 def test_the_policy_records_the_external_engine_and_its_new_obligations():
-    assert POLICY["version"] == "reaction-evidence-obligations-v2"
+    assert POLICY["version"] == "reaction-evidence-obligations-v3"
     assert POLICY["external_engine"]["boundary_version"] == "valence-verdict-v1"
     for key in (
         "structural_isolability",
         "stoichiometric_closure",
         "mapped_product_provenance",
         "elementary_mechanism",
+        "skeleton_provenance",
+        "precursor_roles",
     ):
         assert key in POLICY
 
@@ -139,3 +141,38 @@ def test_counting_alone_does_not_contradict_an_invented_carbon():
     result = assess_reaction("Cc1ccccc1", ("c1ccccc1",))
     assert result["external_contradictions"] == []
     assert result["checks"]["stoichiometric_closure"]["status"] == "observed"
+
+
+def test_skeleton_provenance_reaches_chemlab_with_its_formed_bonds():
+    # A Suzuki coupling forms exactly the biaryl bond; both aryl fragments survive.
+    result = valence_boundary.assess(
+        "CCOC(=O)c1ccc(-c2ccccc2)cc1", ("CCOC(=O)c1ccc(Br)cc1", "OB(O)c1ccccc1")
+    )
+    entry = result["checks"]["skeleton_provenance"]
+    assert entry["status"] == "observed"
+    assert len(entry["observations"]["formed_bonds"]) == 1
+    assert entry["observations"]["atoms_unsourced"] == []
+    assert entry["observations"]["settings"]["bond_compare"] == "CompareOrderExact"
+
+
+def test_a_listed_reagent_is_reported_as_contributing_nothing():
+    result = valence_boundary.assess("CC(=O)Nc1ccccc1", ("CC(=O)Cl", "Nc1ccccc1", "CCN(CC)CC"))
+    entry = result["checks"]["precursor_roles"]
+    assert entry["status"] == "observed"
+    assert entry["observations"]["non_contributing"] == ["CCN(CC)CC"]
+
+
+def test_an_entirely_unsourced_skeleton_is_reported_but_never_contradicts():
+    """Bond formation is what a reaction does, so this check cannot refute.
+
+    The step is nonsense - an indole from ethanol - and the finding says so
+    loudly, but the contradiction has to come from a rule that is sound without
+    a condition model, not from counting formed bonds.
+    """
+    result = assess_reaction("c1ccc2[nH]ccc2c1", ("CCO",))
+    entry = result["checks"]["skeleton_provenance"]
+    assert entry["status"] == "observed"
+    assert entry["observations"]["new_rings"] == 2
+    assert "skeleton_provenance" not in valence_boundary.CONTRADICTING
+    assert "precursor_roles" not in valence_boundary.CONTRADICTING
+    assert "skeleton_provenance" not in result["external_contradictions"]
