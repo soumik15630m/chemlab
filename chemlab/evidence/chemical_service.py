@@ -74,6 +74,17 @@ def load_knowledge(config: KnowledgeConfig):
     return source, contexts
 
 
+def open_source_library(store: Store, knowledge_ref: str):
+    """Open the registered library and refuse a snapshot that no longer matches."""
+    snapshot = store.get(knowledge_ref, "reaction_knowledge")
+    library, _ = load_knowledge(KnowledgeConfig.model_validate(snapshot["config"]))
+    if library is None:
+        raise ValueError("Reported-reaction evidence requires a source reaction library")
+    if snapshot.get("source_manifest") != library.manifest:
+        raise ValueError("Registered knowledge manifest differs from the opened library")
+    return library
+
+
 def register_knowledge(store: Store, alias: str, config: KnowledgeConfig) -> str:
     source, contexts = load_knowledge(config)
     snapshots: dict[str, Any] = {"config": config.model_dump(mode="json")}

@@ -32,18 +32,11 @@ class Application:
 
     def reaction_library(self, config: RunConfig):
         """Open the bound reported-reaction library, validating its pinned hashes."""
-        from chemlab.evidence.chemical_service import KnowledgeConfig, load_knowledge
+        from chemlab.evidence.chemical_service import open_source_library
 
         if config.precedent_policy == "disabled" or not config.knowledge_ref:
             return None
-        snapshot = self.store.get(config.knowledge_ref, "reaction_knowledge")
-        knowledge = KnowledgeConfig.model_validate(snapshot["config"])
-        library, _ = load_knowledge(knowledge)
-        if library is None:
-            raise ValueError("Reported-precedent expansion requires a source reaction library")
-        if snapshot.get("source_manifest") != library.manifest:
-            raise ValueError("Registered knowledge manifest differs from the opened library")
-        return library
+        return open_source_library(self.store, config.knowledge_ref)
 
     def prepare(self, target: str, config: RunConfig) -> str:
         target = require_stable_molecule(target).canonical_smiles
