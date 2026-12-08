@@ -15,13 +15,22 @@ from chemlab.store import IntegrityError, Store
 def references(kind: str, payload: dict[str, Any]) -> set[str]:
     refs: set[str] = set()
     if kind == "route":
-        refs.update(step["prediction_ref"] for step in payload["steps"])
+        # A reported step binds to an external library row, not to a stored prediction.
+        refs.update(
+            step["prediction_ref"] for step in payload["steps"] if step.get("prediction_ref")
+        )
     elif kind in ("prediction", "forward_evidence"):
         refs.add(payload["manifest_ref"])
     elif kind == "run_config":
         refs.update(
             payload[key]
-            for key in ("backward_manifest", "forward_manifest", "stock_ref", "corpus_ref")
+            for key in (
+                "backward_manifest",
+                "forward_manifest",
+                "stock_ref",
+                "corpus_ref",
+                "knowledge_ref",
+            )
             if payload.get(key)
         )
     elif kind == "corpus":
@@ -47,6 +56,7 @@ def references(kind: str, payload: dict[str, Any]) -> set[str]:
                 "forward_manifest_ref",
                 "stock_ref",
                 "corpus_ref",
+                "knowledge_ref",
             )
             if payload.get(key)
         )

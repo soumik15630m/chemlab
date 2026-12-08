@@ -10,7 +10,7 @@ import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from rdkit import Chem, rdBase
 from syntheseus import BackwardReactionModel, Bag, SingleProductReaction
@@ -378,11 +378,26 @@ class ModelService:
 
 
 class SearchModel(BackwardReactionModel):
-    def __init__(self, service: ModelService, count: int):
+    def __init__(
+        self,
+        service: ModelService,
+        count: int,
+        precedent: Any | None = None,
+        policy: str = "disabled",
+    ):
         super().__init__(use_cache=True, default_num_results=count)
         self.service = service
+        self.precedent = precedent if policy != "disabled" else None
+        self.policy = policy if precedent is not None else "disabled"
         self.logical_expansions = 0
+        self.model_expansions = 0
         self.prediction_refs: list[str] = []
+
+    @property
+    def route_source(self) -> str:
+        if self.policy == "disabled":
+            return self.service.manifest.name
+        return f"{self.service.manifest.name} with reported precedent ({self.policy})"
 
     def __call__(self, inputs: list[SMolecule], num_results: int | None = None):
         self.logical_expansions += len(inputs)
@@ -391,6 +406,14 @@ class SearchModel(BackwardReactionModel):
     def _get_reactions(self, inputs: list[SMolecule], num_results: int):
         batches = []
         for mol in inputs:
+            reported: list[DeterministicReaction] = []
+            if self.precedent is not None:
+                reported = self.precedent.expand(require_molecule(mol.smiles).canonical_smiles)
+                if reported and self.policy == "corpus_first":
+                    # A recorded preparation exists; no inference is spent on this molecule.
+                    batches.append(reported)
+                    continue
+            self.model_expansions += 1
             ref, prediction = self.service.backward(mol.smiles, num_results)
             self.prediction_refs.append(ref)
             if prediction.status == "error":
@@ -424,6 +447,15 @@ class SearchModel(BackwardReactionModel):
                             "contributors": contributors[key],
                         },
                     )
+                )
+            if reported:
+                # Reported steps keep their lower band; order stays fully determined.
+                results = sorted(
+                    reported + results,
+                    key=lambda r: (
+                        cast(dict[str, Any], r.metadata)["chemlab_cost"],
+                        tuple(sorted(m.smiles for m in r.reactants)),
+                    ),
                 )
             batches.append(results)
         return batches

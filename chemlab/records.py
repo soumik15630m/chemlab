@@ -158,11 +158,48 @@ class Occurrence(Record):
 
 
 class Step(Record):
+    """One selected transformation, bound either to a model candidate or a reported row.
+
+    A step carries exactly one provenance. Model provenance is an immutable adapter
+    prediction; reported provenance is a preserved patent row in a bound reaction
+    library. A reported row is a recorded claim, not a demonstrated preparation.
+    """
+
     id: str
     product_id: str
     precursor_ids: tuple[str, ...] = Field(min_length=1)
-    prediction_ref: str
-    candidate_index: int = Field(ge=0)
+    prediction_ref: str | None = None
+    candidate_index: int | None = Field(default=None, ge=0)
+    library_ref: str | None = None
+    library_source: str | None = None
+    library_row: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def exactly_one_provenance(self) -> Step:
+        model = (self.prediction_ref, self.candidate_index)
+        reported = (self.library_ref, self.library_source, self.library_row)
+        if any(v is None for v in model) and not all(v is None for v in model):
+            raise ValueError("Model provenance requires both a prediction and its candidate index")
+        if any(v is None for v in reported) and not all(v is None for v in reported):
+            raise ValueError("Reported provenance requires a library, source and row together")
+        if all(v is None for v in model) == all(v is None for v in reported):
+            raise ValueError("A step needs exactly one of model or reported provenance")
+        return self
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_encoding(self, handler):
+        # Absent provenance must not change existing route content addresses.
+        data = handler(self)
+        for key in (
+            "prediction_ref",
+            "candidate_index",
+            "library_ref",
+            "library_source",
+            "library_row",
+        ):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 class Route(Record):
@@ -240,6 +277,24 @@ class RunConfig(Record):
     mapping_profile: Literal["auxiliary", "mapping-required"] = "auxiliary"
     full_diagnostics: bool = False
     seed: int
+    knowledge_ref: str | None = None
+    precedent_policy: Literal["disabled", "corpus_first", "augment"] = "disabled"
+
+    @model_validator(mode="after")
+    def precedent_binding(self) -> RunConfig:
+        if self.precedent_policy != "disabled" and not self.knowledge_ref:
+            raise ValueError("Reported-precedent expansion requires a bound reaction library")
+        return self
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_encoding(self, handler):
+        # An unused precedent policy must not change existing run content addresses.
+        data = handler(self)
+        if data.get("knowledge_ref") is None:
+            data.pop("knowledge_ref", None)
+        if data.get("precedent_policy") == "disabled":
+            data.pop("precedent_policy", None)
+        return data
 
 
 class VerificationReport(Record):
@@ -274,3 +329,23 @@ class SearchResult(Record):
     cache_hits: int
     prediction_refs: tuple[str, ...] = ()
     error: str | None = None
+    precedent_policy: Literal["disabled", "corpus_first", "augment"] = "disabled"
+    precedent_expansions: int = 0
+    precedent_reactions: int = 0
+    model_expansions: int = 0
+    library_refs: tuple[str, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_encoding(self, handler):
+        # A disabled precedent policy must not change existing search payloads.
+        data = handler(self)
+        if data.get("precedent_policy") == "disabled":
+            for key in (
+                "precedent_policy",
+                "precedent_expansions",
+                "precedent_reactions",
+                "model_expansions",
+                "library_refs",
+            ):
+                data.pop(key, None)
+        return data

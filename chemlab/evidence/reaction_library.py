@@ -302,6 +302,115 @@ class ReactionLibrary:
             with self.session() as snapshot:
                 yield snapshot._connection
 
+    def _match(
+        self,
+        source: str,
+        number: int,
+        raw: bytes,
+        payload: str | None,
+        product: str,
+        precursors: list[str],
+    ) -> dict[str, Any]:
+        if source not in self.source_ids:
+            raise IntegrityError("Reaction row has no declared source")
+        if payload is None:
+            raise IntegrityError("Reaction row was quarantined during ingestion")
+        record = parse_patent_line(raw)
+        if record != json.loads(payload):
+            raise IntegrityError("Indexed claim differs from the preserved source row")
+        if record["product"] != product or record["precursors"] != precursors:
+            raise IntegrityError("Index key collision or identity mismatch")
+        return {
+            "source": source,
+            "row": number,
+            "raw_sha256": hashlib.sha256(raw).hexdigest(),
+            "raw_line": raw.decode("utf-8"),
+            "reference": "https://patents.google.com/patent/" + record["patent"],
+            "record": record,
+        }
+
+    def row(self, source: str, number: int) -> dict[str, Any]:
+        """Re-read one preserved source row; the verifier binds a step to this claim."""
+        with self._reader() as conn:
+            found = conn.execute(
+                "SELECT product,precursors,raw,payload FROM records "
+                "WHERE source=? AND row_number=? AND error IS NULL",
+                (source, number),
+            ).fetchone()
+        if found is None:
+            raise IntegrityError("Reported source row is absent from the bound reaction library")
+        product, precursors, raw, payload = found
+        return self._match(source, number, raw, payload, product, json.loads(precursors))
+
+    def reactions_for(
+        self,
+        product: str,
+        *,
+        excluded: frozenset[str] = frozenset(),
+        limit: int = 25,
+        rows_per_reaction: int = 3,
+    ) -> dict[str, Any]:
+        """Reported reactions that make this product.
+
+        This answers which recorded preparations exist for a molecule. A returned
+        reaction is a reported patent claim, never a demonstrated preparation; its
+        chemical feasibility stays unresolved exactly as in an exact lookup.
+        """
+        if not 1 <= limit <= 1000:
+            raise ValueError("Reported reaction limit must be between 1 and 1000")
+        if not 1 <= rows_per_reaction <= 100:
+            raise ValueError("Retained rows per reaction must be between 1 and 100")
+        identity = stable_identity(product)
+        with self._reader() as conn:
+            rows = conn.execute(
+                "SELECT reaction_key,precursors,source,row_number,raw,payload FROM records "
+                "WHERE product=? AND error IS NULL ORDER BY precursors,source,row_number",
+                (identity,),
+            ).fetchall()
+        groups: dict[str, dict[str, Any]] = {}
+        skipped: Counter[str] = Counter()
+        for key, precursors, source, number, raw, payload in rows:
+            participants = json.loads(precursors)
+            if key in excluded:
+                skipped["final_reference_identity_excluded"] += 1
+                continue
+            if identity in participants:
+                # Degenerate for backward expansion: the product is also a listed input.
+                skipped["product_is_also_a_listed_precursor"] += 1
+                continue
+            group = groups.get(key)
+            if group is None:
+                if len(groups) >= limit:
+                    skipped["beyond_requested_reaction_limit"] += 1
+                    continue
+                group = groups[key] = {
+                    "reaction_key": key,
+                    "product": identity,
+                    "reported_precursors": tuple(participants),
+                    "dependencies": tuple(sorted(set(participants))),
+                    "reported_rows": 0,
+                    "rows": [],
+                }
+            elif list(group["reported_precursors"]) != participants:
+                raise IntegrityError("Different precursor sets share one reaction key")
+            group["reported_rows"] += 1
+            if len(group["rows"]) < rows_per_reaction:
+                group["rows"].append(
+                    self._match(source, number, raw, payload, identity, participants)
+                )
+        return {
+            "status": "reported_reactions" if groups else "unknown",
+            "reason": "exact_represented_product"
+            if groups
+            else "no_reported_reaction_for_this_product",
+            "product": identity,
+            "library_ref": self.manifest_ref,
+            "reactions": tuple(groups.values()),
+            "skipped": dict(skipped),
+            "limit": limit,
+            "chemical_feasibility": "unresolved",
+        }
+
     def lookup(
         self,
         product: str,
@@ -332,25 +441,10 @@ class ReactionLibrary:
                 "ORDER BY source,row_number LIMIT ?",
                 (*exact, limit),
             ).fetchall()
-        matches = []
-        for source, number, raw, payload in rows:
-            if source not in self.source_ids:
-                raise IntegrityError("Reaction row has no declared source")
-            record = parse_patent_line(raw)
-            if record != json.loads(payload):
-                raise IntegrityError("Indexed claim differs from the preserved source row")
-            if record["product"] != query["product"] or record["precursors"] != query["precursors"]:
-                raise IntegrityError("Index key collision or identity mismatch")
-            matches.append(
-                {
-                    "source": source,
-                    "row": number,
-                    "raw_sha256": hashlib.sha256(raw).hexdigest(),
-                    "raw_line": raw.decode("utf-8"),
-                    "reference": "https://patents.google.com/patent/" + record["patent"],
-                    "record": record,
-                }
-            )
+        matches = [
+            self._match(source, number, raw, payload, query["product"], query["precursors"])
+            for source, number, raw, payload in rows
+        ]
         return {
             "status": "reported_match" if matches else "unknown",
             "reason": "exact_represented_participants" if matches else "no_exact_reported_match",

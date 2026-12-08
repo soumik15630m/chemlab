@@ -235,6 +235,14 @@ The frozen held-out evaluation also found context support on 15 of 92
 expert-implausible proposals. This layer is evidence checking, and the chemical
 validity problem remains open; the recorded limitations are part of its output.
 
+That same library can also supply search candidates instead of only confirming
+them. With a `precedent_policy` set, each molecule is resolved against the stock,
+then against recorded preparations, and only then by the model; a reported step is
+bound to its preserved source row and the verifier re-reads that row. Reported
+provenance does not make a route experimentally confirmed, and the policy is off
+by default. See
+[reported-precedent expansion](docs/reported-precedent-expansion.md).
+
 ## CLI
 
 Run CLI commands in the configured environment:

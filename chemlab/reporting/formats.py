@@ -164,15 +164,20 @@ def chemistry_zip(bundle: dict[str, Any], route_ref: str) -> bytes:
         files[name], smiles = step_files(route, step)
         files[name.replace(".rxn", ".svg")] = reaction_image(route, step, svg=True)
         reactions.append(f"{smiles}\t{step.id}")
-        metadata["steps"].append(
-            {
-                "step_id": step.id,
-                "file": name,
-                "product_id": step.product_id,
-                "precursor_ids": list(step.precursor_ids),
-                "reaction_smiles": smiles,
-            }
-        )
+        entry: dict[str, Any] = {
+            "step_id": step.id,
+            "file": name,
+            "product_id": step.product_id,
+            "precursor_ids": list(step.precursor_ids),
+            "reaction_smiles": smiles,
+        }
+        if step.library_ref:
+            # A reported row replaced a model proposal; feasibility stays unresolved.
+            entry["step_origin"] = "reported_reaction_row"
+            entry["library_ref"] = step.library_ref
+            entry["library_source"] = step.library_source
+            entry["library_row"] = step.library_row
+        metadata["steps"].append(entry)
     files["reactions.smi"] = ("\n".join(reactions) + ("\n" if reactions else "")).encode("ascii")
     metadata["files"] = {
         name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())

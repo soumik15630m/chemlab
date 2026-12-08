@@ -50,7 +50,8 @@ def evaluate_challenges(snapshot: dict[str, Any], labels: dict[str, Any]) -> dic
             if label not in ("correct", "incorrect", "unlabelled"):
                 raise ValueError("Unsupported user label")
             for step in result["steps"]:
-                selected.add(step["prediction_ref"])
+                if step["prediction_ref"]:
+                    selected.add(step["prediction_ref"])
                 selected.update(step["forward_refs"])
             rows.append(
                 {

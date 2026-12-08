@@ -47,6 +47,11 @@ temperatures, yields and procedures are outside the requested checking scope.
 Existing route acceptance, model checkpoints, stock default, forward top-k and
 mapping profiles remain unchanged. No source or model is a chemical authority.
 
+The same library can also offer recorded preparations to the planner rather than
+only checking a finished route; see
+[reported-precedent expansion](reported-precedent-expansion.md). That path is off
+by default and does not change any status defined above.
+
 ## Sources and reproducibility
 
 The knowledge library uses Daniel Lowe's CC0

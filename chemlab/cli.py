@@ -181,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
             ("forward_manifest", "model_manifest"),
             ("stock_ref", "stock"),
             ("corpus_ref", "corpus"),
+            ("knowledge_ref", "reaction_knowledge"),
         ]:
             if data.get(field):
                 data[field] = registry.resolve(data[field], kind)
