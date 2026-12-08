@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.plan_batch import SOLVED, summarize, targets
+from scripts.plan_batch import JOURNAL_KIND, SOLVED, resume, summarize, targets
 
 PINNED_MESSAGE = "not the pinned reference set"
 
@@ -99,3 +99,58 @@ def test_targets_are_canonical_and_deduplicated(tmp_path):
     chosen = targets(path, frozenset(), allow_unpinned=True)
     # The two spellings of propan-2-ol are one target, and order is determined.
     assert chosen == ["CC(C)O", "c1ccccc1"]
+
+
+def _journal(tmp_path, binding, *rows):
+    import json
+
+    path = tmp_path / "journal.jsonl"
+    lines = [json.dumps({"kind": JOURNAL_KIND, "binding": binding}, sort_keys=True)]
+    lines += [json.dumps(row, sort_keys=True) for row in rows]
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+BOUND = {"stock_ref": "a", "budget": {"seed": 0, "route_limit": 5}}
+
+
+def test_an_absent_journal_resumes_nothing(tmp_path):
+    assert resume(tmp_path / "missing.jsonl", BOUND) == {}
+
+
+def test_a_journalled_target_is_returned_by_target(tmp_path):
+    path = _journal(tmp_path, BOUND, {"target": "CCO", "state": "complete", "solved": True})
+    found = resume(path, BOUND)
+    assert found["CCO"]["solved"] is True
+
+
+def test_a_journal_for_another_budget_is_refused(tmp_path):
+    """The whole point of the header: a record belongs to one configuration."""
+    path = _journal(tmp_path, BOUND, {"target": "CCO", "solved": True})
+    other = {"stock_ref": "a", "budget": {"seed": 0, "route_limit": 50}}
+    with pytest.raises(ValueError) as caught:
+        resume(path, other)
+    assert "different configuration" in str(caught.value)
+
+
+def test_a_journal_for_another_stock_snapshot_is_refused(tmp_path):
+    path = _journal(tmp_path, BOUND, {"target": "CCO", "solved": True})
+    with pytest.raises(ValueError):
+        resume(path, {"stock_ref": "b", "budget": {"seed": 0, "route_limit": 5}})
+
+
+def test_a_file_without_the_header_is_not_a_journal(tmp_path):
+    import json
+
+    path = tmp_path / "journal.jsonl"
+    path.write_text(json.dumps({"target": "CCO", "solved": True}) + "\n")
+    with pytest.raises(ValueError) as caught:
+        resume(path, BOUND)
+    assert JOURNAL_KIND in str(caught.value)
+
+
+def test_an_empty_journal_file_is_not_a_journal(tmp_path):
+    path = tmp_path / "journal.jsonl"
+    path.write_text("")
+    with pytest.raises(ValueError):
+        resume(path, BOUND)

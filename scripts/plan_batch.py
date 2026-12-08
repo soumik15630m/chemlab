@@ -14,6 +14,12 @@ and are excluded before the run rather than counted as successes.
 The checkpoints are trained on Pistachio with unaudited overlap against this
 set, so a solve rate here is a capability measurement and not a generalisation
 claim. That limitation is recorded in the report rather than argued away.
+
+A batch is long enough that it will be interrupted, so every finished target is
+appended to a journal before the next one starts. A resumed run reuses a
+journalled record only when the journal's header binds the same labelled set,
+stock, manifests and budgets; otherwise it refuses, because a record produced
+under a different checkpoint or budget is a different measurement.
 """
 
 from __future__ import annotations
@@ -40,6 +46,9 @@ from scripts.measure_evidence_discrimination import (
 
 #: A route counts only if the verifier reconstructed it.
 SOLVED = "verified"
+
+#: First line of a journal; a file without it is not a journal.
+JOURNAL_KIND = "plan-batch-journal"
 
 
 def targets(labelled: Path, stock: frozenset[str], *, allow_unpinned: bool = False) -> list[str]:
@@ -90,6 +99,49 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "cache_hits_total": sum(r.get("cache_hits") or 0 for r in records),
         "seconds_total": round(sum(r.get("seconds") or 0.0 for r in records), 1),
     }
+
+
+def binding(labelled: Path, config: RunConfig, stock_size: int) -> dict[str, Any]:
+    """Everything a record is a measurement of; nothing that varies within a run."""
+    return {
+        "labelled_set_blob": git_blob(labelled.read_bytes()),
+        "stock_ref": config.stock_ref,
+        "stock_size": stock_size,
+        "backward_manifest_ref": config.backward_manifest,
+        "forward_manifest_ref": config.forward_manifest,
+        "budget": {
+            "prediction_count": config.prediction_count,
+            "forward_k": config.forward_k,
+            "logical_expansion_limit": config.logical_expansion_limit,
+            "route_limit": config.route_limit,
+            "max_depth": config.max_depth,
+            "seed": config.seed,
+        },
+    }
+
+
+def resume(journal: Path, bound: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Journalled records for this exact binding, keyed by target.
+
+    A journal written under other checkpoints, stock or budgets is refused
+    rather than merged: the resulting solve rate would belong to no single
+    configuration.
+    """
+    if not journal.exists():
+        return {}
+    rows = [
+        json.loads(line)
+        for line in journal.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if not rows or rows[0].get("kind") != JOURNAL_KIND:
+        raise ValueError(f"{journal} is not a {JOURNAL_KIND}")
+    if canonical_bytes(rows[0].get("binding")) != canonical_bytes(bound):
+        raise ValueError(
+            f"{journal} was written for a different configuration; a record cannot "
+            "be reused across a changed labelled set, stock, manifest or budget"
+        )
+    return {row["target"]: row for row in rows[1:]}
 
 
 def _record(store: Store, app: Application, target: str, config: RunConfig) -> dict[str, Any]:
@@ -150,6 +202,7 @@ def run_batch(
     config_file: Path,
     limit: int | None = None,
     allow_unpinned: bool = False,
+    journal: Path | None = None,
 ) -> dict[str, Any]:
     store = Store(store_root)
     config = RunConfig.model_validate(json.loads(config_file.read_text(encoding="utf-8")))
@@ -157,22 +210,30 @@ def run_batch(
     chosen = targets(labelled, stock, allow_unpinned=allow_unpinned)
     if limit is not None:
         chosen = chosen[:limit]
+    bound = binding(labelled, config, len(stock))
+    done = resume(journal, bound) if journal is not None else {}
+    if journal is not None and not journal.exists():
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        header = {"kind": JOURNAL_KIND, "binding": bound}
+        journal.write_text(json.dumps(header, sort_keys=True) + "\n", encoding="utf-8")
     app = Application(store)
-    records = [_record(store, app, target, config) for target in chosen]
+    records: list[dict[str, Any]] = []
+    for index, target in enumerate(chosen, 1):
+        if target in done:
+            records.append(done[target])
+            print(f">>> [{index}/{len(chosen)}] journalled {target}", flush=True)
+            continue
+        entry = _record(store, app, target, config)
+        records.append(entry)
+        if journal is not None:
+            # Append before the next target starts: an interrupted batch keeps
+            # every target it actually finished.
+            with journal.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, sort_keys=True) + "\n")
+        outcome = "solved" if entry["solved"] else entry["state"]
+        print(f">>> [{index}/{len(chosen)}] {outcome} {entry['seconds']}s {target}", flush=True)
     return {
-        "labelled_set_blob": git_blob(labelled.read_bytes()),
-        "stock_ref": config.stock_ref,
-        "stock_size": len(stock),
-        "backward_manifest_ref": config.backward_manifest,
-        "forward_manifest_ref": config.forward_manifest,
-        "budget": {
-            "prediction_count": config.prediction_count,
-            "forward_k": config.forward_k,
-            "logical_expansion_limit": config.logical_expansion_limit,
-            "route_limit": config.route_limit,
-            "max_depth": config.max_depth,
-            "seed": config.seed,
-        },
+        **bound,
         "solved_criterion": (
             "at least one route with structural_status 'verified': the verifier "
             "rebuilt the route, confirmed the requested root and matched every "
@@ -197,6 +258,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--allow-unpinned", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--journal",
+        type=Path,
+        help="append each finished target here and reuse it on a resumed run",
+    )
     args = parser.parse_args(argv)
     report = run_batch(
         args.labelled,
@@ -204,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         config_file=args.config,
         limit=args.limit,
         allow_unpinned=args.allow_unpinned,
+        journal=args.journal,
     )
     body = canonical_bytes(report)
     if args.out:
