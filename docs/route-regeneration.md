@@ -36,6 +36,19 @@ target. `scripts/plan_batch.py` keeps one application open across a target list
 and writes a report with the solve rate and the reason every unsolved target
 did not solve.
 
+A batch of any size will be interrupted, so each finished target is appended to
+a `--journal` before the next one starts and a resumed run reuses what is
+already there. The journal's header binds the labelled set, the stock snapshot,
+both manifests and every budget, and a resumed run refuses a journal whose
+header differs: a record produced under another checkpoint or budget is a
+different measurement, and a solve rate mixed across two of them belongs to
+neither. The header also carries a record-shape version, so a journal written
+before a counter existed is refused rather than summed as zero.
+
+One target the engine will not accept is one record, not a dead batch. A
+molecule `prepare` refuses and a search that crashes both land as `error` rows
+and stay in the denominator.
+
 ## What counts as regenerated
 
 A target is solved when at least one route comes back with

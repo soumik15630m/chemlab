@@ -216,6 +216,28 @@ verification results or certify a reaction. See
 [reaction verification development](docs/reaction-verification-development.md)
 for the user-labelled challenge cases, step analysis and current limitations.
 
+## Regenerate a route for a molecule
+
+Give the engine a molecule and it searches backwards to the pinned stock
+snapshot, then the verifier rebuilds every route it returns from the exported
+record: it confirms the root is the molecule you asked for, walks each branch
+for completeness and molecular ancestor recurrence, and matches every terminal
+against the stock. A route counts as regenerated only with
+`structural_status == "verified"`. A planner flag is never accepted as proof.
+
+```sh
+python -m chemlab --store var/plan-store run "C#CC(O)c1cccnc1" --config var/plan-config.json
+```
+
+`scripts/plan_batch.py` runs a target list through the same path with one
+application open across it, journals each finished target, and reports the
+solve rate beside the reasons the rest did not solve - a budget that ran out, a
+molecule the checkpoint declines, a crash. Those are different statements and
+the report keeps them apart: a missing route is never read as absent chemistry.
+See [route regeneration](docs/route-regeneration.md) for registration, the
+declined-input contract and the limitations that belong with any number from
+this path.
+
 ## Check reactions and complete routes
 
 Use **Check a reaction** with reaction SMILES in `reactants>>product` form,
