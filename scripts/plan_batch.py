@@ -50,6 +50,11 @@ SOLVED = "verified"
 #: First line of a journal; a file without it is not a journal.
 JOURNAL_KIND = "plan-batch-journal"
 
+#: Bumped whenever a record gains or loses a field. An older journal is refused
+#: rather than merged: summing a counter half the rows never carried would
+#: under-report it silently.
+JOURNAL_VERSION = 2
+
 
 def targets(labelled: Path, stock: frozenset[str], *, allow_unpinned: bool = False) -> list[str]:
     """Expert-plausible products of the pinned set that are not already stocked."""
@@ -95,6 +100,13 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "verified_routes_total": verified_routes,
         "candidate_routes_total": candidate_routes,
         "logical_expansions_total": sum(r.get("logical_expansions") or 0 for r in records),
+        "unsupported_expansions_total": sum(r.get("unsupported_expansions") or 0 for r in records),
+        "targets_with_a_declined_expansion": sum(
+            1 for r in records if (r.get("unsupported_expansions") or 0) > 0
+        ),
+        "declined_molecules": sorted(
+            {m for r in records for m in (r.get("unsupported_molecules") or ())}
+        ),
         "forward_inferences_total": sum(r.get("forward_inferences") or 0 for r in records),
         "cache_hits_total": sum(r.get("cache_hits") or 0 for r in records),
         "seconds_total": round(sum(r.get("seconds") or 0.0 for r in records), 1),
@@ -136,6 +148,11 @@ def resume(journal: Path, bound: dict[str, Any]) -> dict[str, dict[str, Any]]:
     ]
     if not rows or rows[0].get("kind") != JOURNAL_KIND:
         raise ValueError(f"{journal} is not a {JOURNAL_KIND}")
+    if rows[0].get("version") != JOURNAL_VERSION:
+        raise ValueError(
+            f"{journal} holds version {rows[0].get('version')} records, not "
+            f"{JOURNAL_VERSION}; the record shape changed since it was written"
+        )
     if canonical_bytes(rows[0].get("binding")) != canonical_bytes(bound):
         raise ValueError(
             f"{journal} was written for a different configuration; a record cannot "
@@ -146,10 +163,10 @@ def resume(journal: Path, bound: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 def _record(store: Store, app: Application, target: str, config: RunConfig) -> dict[str, Any]:
     started = time.monotonic()
-    run_id = app.prepare(target, config)
-    try:
-        app.execute(run_id)
-    except Exception as exc:  # a crash is a recorded outcome, never a silent zero
+
+    def failed(run_id: str | None, exc: BaseException) -> dict[str, Any]:
+        # A crash is a recorded outcome, never a silent zero, and never the end
+        # of the batch: one target the engine cannot take is not the others.
         return {
             "target": target,
             "run_id": run_id,
@@ -158,6 +175,15 @@ def _record(store: Store, app: Application, target: str, config: RunConfig) -> d
             "solved": False,
             "seconds": round(time.monotonic() - started, 2),
         }
+
+    try:
+        run_id = app.prepare(target, config)
+    except Exception as exc:
+        return failed(None, exc)
+    try:
+        app.execute(run_id)
+    except Exception as exc:
+        return failed(run_id, exc)
     row = app.run(run_id)
     entry: dict[str, Any] = {
         "target": target,
@@ -183,6 +209,10 @@ def _record(store: Store, app: Application, target: str, config: RunConfig) -> d
             "route_statuses": counts,
             "termination_reason": search.get("termination_reason"),
             "logical_expansions": search.get("logical_expansions", 0),
+            # Declined expansions are why a route may be missing; without them
+            # an absent route reads as absent chemistry.
+            "unsupported_expansions": search.get("unsupported_expansions", 0),
+            "unsupported_molecules": search.get("unsupported_molecules", []),
             # Logical expansions are the primary budget; the bundle records
             # actual inference counts for the forward model only.
             "forward_inferences": (manifest.get("forward_statistics") or {}).get(
@@ -214,7 +244,7 @@ def run_batch(
     done = resume(journal, bound) if journal is not None else {}
     if journal is not None and not journal.exists():
         journal.parent.mkdir(parents=True, exist_ok=True)
-        header = {"kind": JOURNAL_KIND, "binding": bound}
+        header = {"kind": JOURNAL_KIND, "version": JOURNAL_VERSION, "binding": bound}
         journal.write_text(json.dumps(header, sort_keys=True) + "\n", encoding="utf-8")
     app = Application(store)
     records: list[dict[str, Any]] = []

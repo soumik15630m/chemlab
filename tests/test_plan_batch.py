@@ -10,7 +10,15 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.plan_batch import JOURNAL_KIND, SOLVED, resume, summarize, targets
+from scripts.plan_batch import (
+    JOURNAL_KIND,
+    JOURNAL_VERSION,
+    SOLVED,
+    _record,
+    resume,
+    summarize,
+    targets,
+)
 
 PINNED_MESSAGE = "not the pinned reference set"
 
@@ -105,7 +113,8 @@ def _journal(tmp_path, binding, *rows):
     import json
 
     path = tmp_path / "journal.jsonl"
-    lines = [json.dumps({"kind": JOURNAL_KIND, "binding": binding}, sort_keys=True)]
+    header = {"kind": JOURNAL_KIND, "version": JOURNAL_VERSION, "binding": binding}
+    lines = [json.dumps(header, sort_keys=True)]
     lines += [json.dumps(row, sort_keys=True) for row in rows]
     path.write_text("\n".join(lines) + "\n")
     return path
@@ -154,3 +163,57 @@ def test_an_empty_journal_file_is_not_a_journal(tmp_path):
     path.write_text("")
     with pytest.raises(ValueError):
         resume(path, BOUND)
+
+
+def test_a_journal_of_an_older_record_shape_is_refused(tmp_path):
+    """A counter half the rows never carried must not be summed in silence."""
+    import json
+
+    path = tmp_path / "journal.jsonl"
+    header = {"kind": JOURNAL_KIND, "version": JOURNAL_VERSION - 1, "binding": BOUND}
+    lines = [
+        json.dumps(header, sort_keys=True),
+        json.dumps({"target": "CCO", "solved": True}),
+    ]
+    path.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError) as caught:
+        resume(path, BOUND)
+    assert "record shape changed" in str(caught.value)
+
+
+def test_declined_expansions_are_reported_and_not_confused_with_coverage():
+    """A missing route beside a decline is not a statement about chemistry."""
+    found = summarize(
+        [
+            {
+                "state": "complete",
+                "solved": False,
+                "unsupported_expansions": 3,
+                "unsupported_molecules": ["[CH3][Mg][Br]", "[Li][CH3]"],
+            },
+            {
+                "state": "complete",
+                "solved": True,
+                "unsupported_expansions": 1,
+                "unsupported_molecules": ["[CH3][Mg][Br]"],
+            },
+            {"state": "complete", "solved": True},
+        ]
+    )
+    assert found["unsupported_expansions_total"] == 4
+    assert found["targets_with_a_declined_expansion"] == 2
+    assert found["declined_molecules"] == ["[CH3][Mg][Br]", "[Li][CH3]"]
+
+
+def test_a_target_the_engine_will_not_accept_does_not_end_the_batch():
+    """`prepare` refuses some inputs outright; that is one record, not a halt."""
+
+    class Refusing:
+        def prepare(self, target, config):
+            raise ValueError("not a molecule")
+
+    entry = _record(None, Refusing(), "not-a-smiles", None)
+    assert entry["state"] == "error"
+    assert entry["run_id"] is None
+    assert entry["solved"] is False
+    assert "not a molecule" in entry["error"]
