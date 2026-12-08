@@ -54,11 +54,19 @@ public model call path. A deterministic template-library provider can enumerate
 declared transformations without a learned model. Providers run separately;
 there is no implicit ensemble or score mixing.
 
-Custom model training is a later phase. Current infrastructure provides provider
+Custom model training is out of scope. The project registers pretrained
+providers instead: the slot contract, not the weights, is what the engine owns,
+and a weaker locally trained proposer would cost route coverage without moving
+any correctness guarantee. Current infrastructure provides provider
 registration, checkpoint/tokenizer/architecture binding, parity evaluation and
-partitioned dataset export. It does not pretend to train a model without a chosen
-architecture and suitable data. Until custom weights exist, a pretrained
-generator can occupy the same slot for real end-to-end runs.
+partitioned dataset export, and those remain the means by which other weights
+could occupy the same slot later.
+
+The cost of that choice is that the pretrained training sets cannot be
+partitioned against the evaluation. Unaudited overlap is recorded in the
+manifest rather than argued away. Audited corpus overlap is reported separately:
+reported-reaction evidence is drawn from a library whose intersection with the
+labelled set is measured, not assumed.
 
 The checker has its own manifest/checkpoint and frozen requested top-k. The
 initial real-model integration uses the standalone RetroChimeraDeNovo generator
