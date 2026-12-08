@@ -353,11 +353,18 @@ class SearchResult(Record):
     precedent_reactions: int = 0
     model_expansions: int = 0
     library_refs: tuple[str, ...] = ()
+    #: Molecules the model declined. They yield no children, so reduced
+    #: coverage is recorded rather than inferred from a missing route.
+    unsupported_expansions: int = 0
+    unsupported_molecules: tuple[str, ...] = ()
 
     @model_serializer(mode="wrap")
     def preserve_legacy_encoding(self, handler):
         # A disabled precedent policy must not change existing search payloads.
         data = handler(self)
+        if not data.get("unsupported_expansions"):
+            for key in ("unsupported_expansions", "unsupported_molecules"):
+                data.pop(key, None)
         if data.get("precedent_policy") == "disabled":
             for key in (
                 "precedent_policy",

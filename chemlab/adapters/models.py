@@ -16,7 +16,12 @@ from rdkit import Chem, rdBase
 from syntheseus import BackwardReactionModel, Bag, SingleProductReaction
 from syntheseus import Molecule as SMolecule
 
-from chemlab.adapters.sdk import PredictionProvider, validate_files, validate_tokenization
+from chemlab.adapters.sdk import (
+    PredictionProvider,
+    UnsupportedInput,
+    validate_files,
+    validate_tokenization,
+)
 from chemlab.chemistry import require_molecule, require_stable_molecule
 from chemlab.records import (
     Candidate,
@@ -201,7 +206,7 @@ class ModelService:
         molecule = Chem.MolFromSmiles(mol.canonical_smiles)
         supported = self.manifest.supported_atomic_numbers
         if supported and any(a.GetAtomicNum() not in supported for a in molecule.GetAtoms()):
-            raise ValueError("unsupported_input: model manifest does not support an element")
+            raise UnsupportedInput("unsupported_input: model manifest does not support an element")
         if self.manifest.preprocessing == "remove_stereo":
             Chem.RemoveStereochemistry(molecule)
             return Chem.MolToSmiles(molecule)
@@ -302,6 +307,10 @@ class ModelService:
                     status="ok",
                     settings=self.settings(),
                 )
+            except UnsupportedInput:
+                # Not a prediction and not a failure: the caller decides whether
+                # an unexpandable molecule ends a branch or ends the run.
+                raise
             except Exception as exc:
                 prediction = Prediction(
                     manifest_ref=self.manifest_ref,
@@ -391,6 +400,8 @@ class SearchModel(BackwardReactionModel):
         self.policy = policy if precedent is not None else "disabled"
         self.logical_expansions = 0
         self.model_expansions = 0
+        self.unsupported_expansions = 0
+        self.unsupported_molecules: list[str] = []
         self.prediction_refs: list[str] = []
 
     @property
@@ -414,7 +425,16 @@ class SearchModel(BackwardReactionModel):
                     batches.append(reported)
                     continue
             self.model_expansions += 1
-            ref, prediction = self.service.backward(mol.smiles, num_results)
+            try:
+                ref, prediction = self.service.backward(mol.smiles, num_results)
+            except UnsupportedInput:
+                # The checkpoint cannot be asked about this molecule. It yields no
+                # children, so no route can reach a terminal through it; the count
+                # is reported so reduced coverage stays visible.
+                self.unsupported_expansions += 1
+                self.unsupported_molecules.append(require_molecule(mol.smiles).canonical_smiles)
+                batches.append([])
+                continue
             self.prediction_refs.append(ref)
             if prediction.status == "error":
                 raise RuntimeError(prediction.error)

@@ -26,16 +26,26 @@ class PredictionProvider(Protocol):
     def predict(self, effective_input: str, num_results: int) -> list[dict[str, Any]]: ...
 
 
+class UnsupportedInput(ValueError):
+    """The model declines this molecule; it is not a failure of the model.
+
+    A decline is a property of the input under this checkpoint, so a caller
+    that is searching may treat the molecule as unexpandable and carry on. It
+    is deliberately a distinct type: a model that actually broke must not be
+    mistaken for one that was asked an out-of-vocabulary question.
+    """
+
+
 def validate_tokenization(tokenizer: Any, smiles: str, max_length: int) -> None:
     tokens = tokenizer.regex.findall(smiles)
     if "".join(tokens) != smiles:
-        raise ValueError("unsupported_input: tokenizer discards input characters")
+        raise UnsupportedInput("unsupported_input: tokenizer discards input characters")
     if any(token not in tokenizer.vocab_dict for token in tokens):
-        raise ValueError(
+        raise UnsupportedInput(
             "unsupported_input: molecule contains tokens outside the checkpoint vocabulary"
         )
     if len(tokens) > max_length:
-        raise ValueError("unsupported_input: molecule exceeds the checkpoint sequence limit")
+        raise UnsupportedInput("unsupported_input: molecule exceeds the checkpoint sequence limit")
 
 
 def validate_files(manifest: ModelManifest) -> None:

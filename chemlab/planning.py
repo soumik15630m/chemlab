@@ -287,4 +287,6 @@ def search(
         precedent_reactions=expander.reactions if expander else 0,
         model_expansions=model.model_expansions,
         library_refs=tuple(sorted(expander.library_refs)) if expander else (),
+        unsupported_expansions=model.unsupported_expansions,
+        unsupported_molecules=tuple(sorted(set(model.unsupported_molecules))),
     )
