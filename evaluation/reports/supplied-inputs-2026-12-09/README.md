@@ -32,12 +32,24 @@ a statement about that corpus and not about the chemistry.
 | reaction library | Lowe USPTO grants 1976-Sep2016, CC0-1.0, DOI 10.6084/m9.figshare.5104873.v1 |
 | library counts | 1,693,472 accepted rows, 646,284 unique reactions, identity-v1 |
 | context library | rdchiral 1.1.0, 181,033 distinct templates |
+| atom mapper | RXNMapper 0.4.2, MIT, bundled ALBERT checkpoint, all 5 pinned hashes verified |
+| mapper runtime | torch 2.14.1+cpu, transformers 4.51.3, tokenizers 0.21.4, numpy 2.4.6 |
+| mapper settings | seed 0, cpu, float32, deterministic algorithms, 2 threads |
 | plan config | prediction_count 10, forward_k 10, expansions 50, routes 5, max_depth 6, seed 0 |
 | verification | `verification-v1.4` |
 
 The reaction library was already built on disk and is now registered as
 `lowe-v1`. It is a general public patent corpus; none of the five inputs was
 added to it.
+
+The mapper runs in its own interpreter, built from the project's existing
+`requirements-mapping.lock` so its older setuptools requirement cannot displace
+the engine's, and registered together with the libraries as `lowe-mapped-v1`,
+`db0b3bf3127831da33cfb14832c0c1d83621178cd260eb1ca1dba3cf82e7cd5f`. Before use
+it passed `scripts/mapping_parity.py`: three reactions byte-identical to direct
+pinned inference, specified stereo preserved, an over-long input refused rather
+than truncated, and malformed provider output retained on the error path. That
+artifact is `mapping-parity.json` beside this file.
 
 ## Nothing was added for these inputs
 
@@ -362,18 +374,47 @@ reaction and each engine-recovered key step. **All twelve returned
 `no_exact_reported_match`.**
 
 That number means something only because the same lookup was run as a positive
-control over 40 reactions drawn from the library's own stored rows: **40 of 40
-were found**. The lookup works; the absences are real.
+control over reactions drawn from the library's own stored rows: **60 of 60 were
+found**, 1 to 8 matches each. The lookup works; the absences are real.
 
 Lowe covers US patent *grants* to September 2016. These multicomponent
 heterocycle condensations are largely journal chemistry, much of it later. No
 exact reported match is not a failed reaction check and is not evidence against
 the chemistry.
 
-`context_precedent` could not be evaluated: it requires a validated atom
-mapping, and no mapper is registered in this store, so it reports
-`validated_mapping_required`. The rxnmapper weights are on disk but the isolated
-mapping interpreter is not built here.
+### Template-level precedent, with the mapper registered
+
+`context_precedent` previously could not be evaluated at all. The isolated
+mapping interpreter is now built from the project's own `requirements-mapping.lock`
+and registered as `lowe-mapped-v1`, so it has an answer, and the answer is **no
+complete context support for any of the twelve**.
+
+| | Supplied and recovered | Controls from the library |
+| --- | --- | --- |
+| reactions | 12 | 60 |
+| mapping passes | 9 | 57 |
+| exact reported match | 0 | 60 |
+| context replay match | 0 | 20 |
+
+Three of the twelve report `validated_mapping_required` rather than a context
+result: inputs 1, 2 and 4-at-1:1, the three proposals that are atom-short. Their
+mapping cannot give every product atom a source, so mapping-dependent evidence
+is withheld instead of being scored. That is the contract working, not a gap.
+Three controls were withheld for the same reason.
+
+**How much weight this null carries is the part worth stating.** The exact
+lookup found 60 of 60 controls, so its null across the twelve is a strong claim
+about the corpus. Context replay found only 20 of the 57 mappable controls, a
+sensitivity near 35 per cent on reactions the corpus demonstrably contains. At
+that rate, drawing nine nulls in a row happens about 2 per cent of the time, so
+the absence is suggestive rather than decisive - and these nine are structurally
+atypical multicomponent condensations, exactly the shape a template extracted
+from a single reported step is least likely to cover. The remaining controls
+divide into 36 `no_complete_context_support` and one
+`no_extractable_source_template`.
+
+Every one of the twelve carries `evidence_outcome: unresolved`. Nothing in this
+section supports or contradicts the chemistry; it reports what the corpus holds.
 
 ## What these results are not
 
@@ -396,22 +437,36 @@ mapping interpreter is not built here.
 - `var/sriram-plans.json` - planner records, pinned config
 - `var/sriram-plans-v2.json` - the same runs with the depth-refusal counter
 - `var/input3-depth8.json` - input 3 at max_depth 8, original budget
-- `var/precedent.log` - the twelve lookups
+- `var/precedent.log` - the twelve exact lookups
+- `var/precedent-mapped-40.log` and `.json` - the same twelve with the mapper
+  registered, plus the 60 library controls
+- `mapping-parity.json` - the mapper parity gate, beside this file
 - Bundles: run IDs in the planner records, under `var/plan-store/bundles/`
+
+The analysis scripts in `var/` are untracked working files, not deliverables.
+`var/route_order.py` is the one to reuse: it joins each route to its own
+verification report through the bundle group's `report_ref`, which is the only
+correct pairing.
 
 ## Still open
 
-- **No mapper is registered**, so `context_precedent` and the mapping-dependent
-  edit checks report `unknown` for every input. Template-level precedent is the
-  evidence that would speak to these reactions even with no exact match in the
-  corpus, and it is the one piece missing. The rxnmapper weights are on disk;
-  the isolated mapping interpreter is not built in this environment.
+- **Context replay is a low-sensitivity instrument.** The mapper is now
+  registered and `context_precedent` has been evaluated, but it matched only 20
+  of 57 mappable control reactions the corpus itself stores. A null from it is
+  much weaker than a null from the exact lookup, and that asymmetry should be
+  kept in mind wherever both are quoted together.
+- **Mapping is auxiliary and its failures stay visible.** Three of the twelve
+  reactions cannot be mapped with complete product-atom provenance because they
+  are atom-short as written. Those three carry no context result at all rather
+  than a negative one.
 - **`max_depth` 6 is too shallow for this chemistry.** Two of five supplied
   targets were depth-bound at the pinned setting. The pinned value is part of
   the frozen configuration for the 120-target regeneration run and was not
   changed here; whether to re-pin it is a separate decision.
-- The test suite passes in both places: 437 passed and 1 skipped on the Windows
-  host, 438 passed and none skipped in a disposable Linux container mounting
-  this tree and the Valence source. The one host skip is the mapper-interpreter
-  symlink fixture, which needs a privilege Windows withholds; it runs and passes
-  under Linux, so the contract is covered rather than merely skipped.
+- The test suite passes in both places: 439 passed and 3 skipped on the Windows
+  host, 442 passed and none skipped in a disposable Linux container mounting
+  this tree and the Valence source. All three host skips are environment, not
+  coverage: the mapper-interpreter symlink fixture needs a privilege Windows
+  withholds, and the two score-semantics tests that call the pinned provider
+  need torch, which ships in the pretrained extra. All three run and pass in the
+  container, so each contract is covered rather than merely skipped.
