@@ -5,7 +5,7 @@ from typing import Any
 
 from rdchiral.main import rdchiralRunText
 
-from chemlab.adapters.models import ModelService, score_cost
+from chemlab.adapters.models import ModelService, effective_input, score_cost
 from chemlab.adapters.precedent import PRECEDENT_STEP_COST
 from chemlab.chemistry import require_molecule, require_stable_molecule
 from chemlab.chemistry.identity import mapping_status
@@ -275,7 +275,14 @@ def verify(
                 if len(source) != 1 or not isinstance(source[0], Candidate):
                     raise ValueError("Missing successful source candidate")
                 candidate = source[0]
-                if prediction.effective_input != candidate.product.canonical_smiles:
+                # The effective input is re-derived from the manifest rather than
+                # compared as a string to the identity: a manifest that declares a
+                # spelling hands the model a different string for the same
+                # molecule, and a step must bind to the input that setting
+                # actually produces - not to any other spelling of it.
+                if prediction.effective_input != effective_input(
+                    manifest, candidate.product.canonical_smiles
+                ):
                     raise ValueError("Candidate product is not the effective inference input")
                 if candidate.product.canonical_smiles != identities[step.product_id]:
                     raise ValueError("Prediction product identity differs from exported product")

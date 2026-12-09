@@ -193,6 +193,26 @@ class Backend:
         ]
 
 
+def effective_input(manifest: ModelManifest, smiles: str) -> str:
+    """The exact string this manifest hands the model for this molecule.
+
+    One definition, because the verifier re-derives it to bind a step to its
+    prediction record. A second implementation anywhere would let a step bind
+    to an input the declared setting does not actually produce.
+    """
+    mol = require_stable_molecule(smiles)
+    molecule = Chem.MolFromSmiles(mol.canonical_smiles)
+    supported = manifest.supported_atomic_numbers
+    if supported and any(a.GetAtomicNum() not in supported for a in molecule.GetAtoms()):
+        raise UnsupportedInput("unsupported_input: model manifest does not support an element")
+    if manifest.preprocessing == "remove_stereo":
+        Chem.RemoveStereochemistry(molecule)
+        return str(Chem.MolToSmiles(molecule))
+    if manifest.preprocessing == "bare_organic_spelling":
+        return bare_organic_spelling(mol.canonical_smiles)
+    return mol.canonical_smiles
+
+
 class ModelService:
     def __init__(self, store: Store, manifest_ref: str):
         self.store = store
@@ -203,17 +223,7 @@ class ModelService:
         self.cache_hits = 0
 
     def effective(self, smiles: str) -> str:
-        mol = require_stable_molecule(smiles)
-        molecule = Chem.MolFromSmiles(mol.canonical_smiles)
-        supported = self.manifest.supported_atomic_numbers
-        if supported and any(a.GetAtomicNum() not in supported for a in molecule.GetAtoms()):
-            raise UnsupportedInput("unsupported_input: model manifest does not support an element")
-        if self.manifest.preprocessing == "remove_stereo":
-            Chem.RemoveStereochemistry(molecule)
-            return Chem.MolToSmiles(molecule)
-        if self.manifest.preprocessing == "bare_organic_spelling":
-            return bare_organic_spelling(mol.canonical_smiles)
-        return mol.canonical_smiles
+        return effective_input(self.manifest, smiles)
 
     def settings(self) -> dict[str, Any]:
         packages = {"syntheseus": importlib.metadata.version("syntheseus")}

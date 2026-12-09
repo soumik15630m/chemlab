@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from chemlab.adapters.models import ModelService
+from chemlab.adapters.models import ModelService, effective_input
 from chemlab.adapters.sdk import UnsupportedInput, validate_tokenization
 from chemlab.adapters.spelling import bare_organic_spelling
 from chemlab.application import Application
@@ -131,3 +131,122 @@ def test_respelling_does_not_move_an_existing_manifest_encoding(lab):
     ref = manifest({"CCO": []})
     record = store.get(ref, "model_manifest")
     assert record["preprocessing"] == "identity"
+
+
+def _grignard_route(lab, mode):
+    """A one-step route whose product is a molecule the respelling changes.
+
+    The replay backend is keyed on the effective input, so the fixture data is
+    keyed on whatever `mode` hands the model - which is the point: the step must
+    bind to the input the declared setting produces.
+    """
+    from chemlab.evidence.checks import import_stock
+    from chemlab.records import Occurrence, Route, Step
+
+    store, config, manifest, _, _ = lab
+    product = require_molecule("C[Mg]Br").canonical_smiles
+    asked = bare_organic_spelling(product) if mode == "bare_organic_spelling" else product
+    ref = manifest({asked: [{"precursors": ["CBr", "[Mg]"], "score": 0.9}]}, preprocessing=mode)
+    stock = import_stock(store, ["CBr", "[Mg]"], "Grignard stock", "synthetic fixture", "test")
+    prediction, _ = ModelService(store, ref).backward(product, 10)
+    route = Route(
+        root_id="m0",
+        molecules=tuple(
+            Occurrence(id=f"m{i}", molecule=require_molecule(s))
+            for i, s in enumerate([product, "CBr", "[Mg]"])
+        ),
+        steps=(
+            Step(
+                id="s0",
+                product_id="m0",
+                precursor_ids=("m1", "m2"),
+                prediction_ref=prediction,
+                candidate_index=0,
+            ),
+        ),
+        search_cost=0.10536051565782628,
+        source="computational fixture",
+    )
+    bound = config.model_copy(update={"backward_manifest": ref, "stock_ref": stock})
+    return route, bound, product
+
+
+def test_a_respelled_step_product_binds_to_its_prediction(lab):
+    """The molecule the mode exists for, appearing as a product rather than a leaf."""
+    from chemlab.verification import verify
+
+    store, *_ = lab
+    route, config, product = _grignard_route(lab, "bare_organic_spelling")
+    report = verify(store, route.model_dump(mode="json"), product, config)
+    assert report.structural_status == "verified"
+    binding = next(c for c in report.checks if c.name == "binding:s0")
+    assert binding.status == "pass"
+
+
+def test_the_effective_input_is_one_exact_string_per_manifest(lab):
+    """What the binding check now trusts, tested on its own.
+
+    The check re-derives the effective input from the manifest and demands
+    exact equality, so it accepts respelling only because the manifest declares
+    it - and no other spelling of the same molecule qualifies.
+    """
+    from chemlab.records import ModelManifest
+
+    store, _, manifest, _, _ = lab
+    product = require_molecule("C[Mg]Br").canonical_smiles
+    for mode, expected in (("identity", product), ("bare_organic_spelling", "C[Mg]Br")):
+        ref = manifest({expected: []}, preprocessing=mode)
+        declared = ModelManifest.model_validate(store.get(ref, "model_manifest"))
+        assert effective_input(declared, product) == expected
+        for other in ("[CH3][Mg]Br", "C[Mg][Br]", "[CH3][Mg][Cl]"):
+            assert effective_input(declared, product) != other
+
+
+def test_a_tampered_effective_input_never_reaches_verified(lab):
+    """Defence in depth, and honest about which guard fires.
+
+    Rewriting the recorded input moves the prediction's content address, so the
+    adapter-boundary check refuses it before the comparison is reached. The
+    comparison matters for records that are genuinely adapter-produced, which
+    is the respelled case above.
+    """
+    from chemlab.verification import verify
+
+    store, *_ = lab
+    route, config, product = _grignard_route(lab, "bare_organic_spelling")
+    data = route.model_dump(mode="json")
+    tampered = store.get(data["steps"][0]["prediction_ref"], "prediction")
+    tampered["effective_input"] = "[CH3][Mg][Cl]"
+    data["steps"][0]["prediction_ref"] = store.put("prediction", tampered)
+    report = verify(store, data, product, config)
+    assert report.structural_status != "verified"
+    binding = next(c for c in report.checks if c.name == "binding:s0")
+    assert binding.status == "error"
+    assert "adapter boundary" in binding.reason
+
+
+@pytest.mark.parametrize("forged", ["[CH3][Mg]Br", "C[Mg][Br]"])
+def test_a_spelling_the_setting_would_never_emit_does_not_bind(lab, forged):
+    """The same molecule, written a way this manifest does not produce.
+
+    Provenance alone cannot catch this: the record is registered inside the
+    adapter boundary, as one written by another build of the adapter would be.
+    What refuses it is that the check re-derives the effective input from the
+    declared setting instead of accepting any identity-equal string.
+    """
+    from chemlab.verification import verify
+
+    store, *_ = lab
+    route, config, product = _grignard_route(lab, "bare_organic_spelling")
+    data = route.model_dump(mode="json")
+    record = store.get(data["steps"][0]["prediction_ref"], "prediction")
+    assert require_molecule(forged).canonical_smiles == product
+    record["effective_input"] = forged
+    ref = store.put("prediction", record)
+    with store.connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO adapter_predictions VALUES (?)", (ref,))
+    data["steps"][0]["prediction_ref"] = ref
+    report = verify(store, data, product, config)
+    assert report.structural_status == "rejected"
+    binding = next(c for c in report.checks if c.name == "binding:s0")
+    assert binding.status == "fail"
