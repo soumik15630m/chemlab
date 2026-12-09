@@ -307,6 +307,8 @@ mapping interpreter is not built here.
   targets were depth-bound at the pinned setting. The pinned value is part of
   the frozen configuration for the 120-target regeneration run and was not
   changed here; whether to re-pin it is a separate decision.
-- The test suite was run on the host (435 passed, 1 skipped). The pinned
-  Docker test image could not be built during this work: `pip` could not reach
-  files.pythonhosted.org without timing out.
+- The test suite passes in both places: 437 passed and 1 skipped on the Windows
+  host, 438 passed and none skipped in a disposable Linux container mounting
+  this tree and the Valence source. The one host skip is the mapper-interpreter
+  symlink fixture, which needs a privilege Windows withholds; it runs and passes
+  under Linux, so the contract is covered rather than merely skipped.
