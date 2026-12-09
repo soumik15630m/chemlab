@@ -10,7 +10,7 @@ to one RDKit version.
 `setup-pretrained` registers the generator and the forward checker from
 `models/`, hashing the checkpoint directory and the tokenizer into the
 manifest. `import-stock` registers a stock snapshot; the PaRoutes n1 list in
-`models/paroutes-n1-stock.txt` is 13,431 molecules.
+`models/paroutes-n1-stock.txt` is 13,432 molecules.
 
 ```
 python -m chemlab --store var/plan-store setup-pretrained --models models

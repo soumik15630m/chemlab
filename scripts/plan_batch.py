@@ -161,7 +161,7 @@ def resume(journal: Path, bound: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {row["target"]: row for row in rows[1:]}
 
 
-def _record(store: Store, app: Application, target: str, config: RunConfig) -> dict[str, Any]:
+def _record(app: Application, target: str, config: RunConfig) -> dict[str, Any]:
     started = time.monotonic()
 
     def failed(run_id: str | None, exc: BaseException) -> dict[str, Any]:
@@ -253,7 +253,7 @@ def run_batch(
             records.append(done[target])
             print(f">>> [{index}/{len(chosen)}] journalled {target}", flush=True)
             continue
-        entry = _record(store, app, target, config)
+        entry = _record(app, target, config)
         records.append(entry)
         if journal is not None:
             # Append before the next target starts: an interrupted batch keeps

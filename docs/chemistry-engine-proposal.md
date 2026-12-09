@@ -645,6 +645,13 @@ Built in this checkout:
 
 7. **A4 and A6** - run on the pinned labelled set and the restored 1.69M row
    corpus, with the coverage gap quantified rather than estimated.
+8. **L1 skeleton provenance** - formed bonds, closed rings and unsourced
+   product atoms, measured against the expert labels and deliberately left as
+   an estimate: likelihood ratio 1.62, against 31.8 for a deterministic
+   contradiction, so it is reported and never ranked on.
+9. **End-to-end regeneration** - 98 of 120 pinned targets returned a route the
+   verifier reconstructed, with declined expansions counted separately so a
+   missing route is not read as absent chemistry.
 
 Still blocked, and each for a different reason:
 

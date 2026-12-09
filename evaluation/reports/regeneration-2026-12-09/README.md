@@ -1,0 +1,134 @@
+# Route regeneration on the pinned labelled set, 2026-12-09
+
+The question is how often the engine, handed a molecule, comes back with a
+route to stock that its own verifier can rebuild. 120 targets were run end to
+end. 98 came back regenerated: a solve rate of 0.817.
+
+A target counts as regenerated only when at least one returned route carries
+`structural_status == "verified"`. That status is the verifier's. It rebuilds
+the route from the exported record, confirms the root is the molecule that was
+requested, walks every branch for completeness and molecular ancestor
+recurrence, and matches every terminal against the pinned stock snapshot. A
+planner flag, a supplied identity key and an approval annotation are none of
+them accepted as proof.
+
+## What was run
+
+Targets are the expert-plausible products of the pinned labelled set that are
+not already in the stock snapshot, in canonical order, first 120. A molecule
+already in stock is an availability result and is excluded before the run
+rather than counted as a route built.
+
+| Pin | Value |
+| --- | --- |
+| labelled set git blob | `0db2fcb2979fa00d5e633fd876e29978e5c60653` |
+| stock snapshot | `da881da157db588f50516eb986c678b592d584b59cf850838f50124c180633b8`, 13,432 molecules (PaRoutes n1) |
+| generator | RetroChimeraDeNovo, checkpoint `8f1e56f34e84af97`, tokenizer `96f751c4cafa8724` |
+| checker | ForwardChimeraDeNovo, checkpoint `bb6fe93587508e3b`, tokenizer `caa3ed8f24aacbba` |
+| budget | 10 predictions per expansion, forward k 10, 50 logical expansions, 5 routes requested, max depth 6, seed 0 |
+| spelling | `identity`: the model is asked for the canonical identity-v1 string, unmodified |
+
+Both checkpoints ran on CPU in float32 at beam size 10 in a disposable
+container pinned to torch 2.14.1+cpu, pytorch-lightning 2.6.6,
+retrochimera 1.3.0 and RDKit 2026.09.1, which is the version identity-v1 and
+the reaction library are bound to.
+
+## Result
+
+| Quantity | Value |
+| --- | ---: |
+| targets attempted | 120 |
+| targets regenerated | 98 (81.7%) |
+| runs that completed | 120 |
+| runs that errored | 0 |
+| candidate routes found | 481 |
+| routes the verifier reconstructed | 481 |
+| logical expansions | 2,405 |
+| forward inferences / forward cache hits | 356 / 1,755 |
+| median seconds per target | 21.1 |
+| slowest target | 61.5 s |
+
+| Termination reason | Regenerated | Not regenerated |
+| --- | ---: | ---: |
+| `requested_route_count_reached` | 95 | 0 |
+| `budget_exhausted` | 3 | 22 |
+
+The verifier rejected none of the 481 candidates in this batch. That is a fact
+about these candidates and not a demonstration that it accepts everything: what
+shows it rejects is the contract fixture set, which feeds it corrupt exports,
+molecular recurrence, missing AND precursors, stereo conflicts and broken
+source bindings and requires a rejection for each. 481 is also not a discovery
+count. 95 targets stopped because the configured 5 routes had been found, so
+the figure is bounded by `route_limit` rather than by what exists.
+
+## The 22 targets that did not come back
+
+All 22 exhausted the 50-expansion budget with zero candidate routes. None of
+them produced a route the verifier then rejected, and none of them crashed. So
+the whole of the shortfall is search reach under this budget, and none of it is
+a structural failure downstream of search.
+
+Budget exhaustion is not a statement about the molecule. A target that ran out
+of expansions has not been shown to be unsynthesizable; it has been shown that
+50 expansions of this generator at beam 10 did not reach stock. The three
+targets that solved under `budget_exhausted` make the point from the other
+side: they found 1, 1 and 4 routes and were still searching when the budget
+ended.
+
+## Declined expansions
+
+A checkpoint's vocabulary is finite, and a molecule it has no tokens for is
+declined: the branch ends, the molecule yields no precursors, and the count is
+recorded so a missing route is never read as absent chemistry. 17 expansions
+were declined across 11 targets. 8 of those 11 targets were regenerated
+anyway, so a decline costs a branch and not usually a target.
+
+The 11 distinct declined molecules fall into two kinds:
+
+- **Organometallic reagents**, where identity-v1's canonical spelling is not
+  the corpus spelling: `C=C(C)[CH2][Mg][Br]`, `[Br][Mg][CH]1CCCC1`,
+  `[Br][Zn][CH]1CCCC1`, `C#[C][Mg][Cl]`, `N#Cc1cc(Br)cc[c]1[Zn][Br]`. The
+  `bare_organic_spelling` manifest mode addresses exactly this by dropping
+  brackets a species does not need while proving per substitution that the
+  string still parses to the same identity. It is not the mode used here, and
+  what it recovers on this set is not yet measured.
+- **Bulk inorganic reagents** absent from the stock snapshot: `[OH][Na]`,
+  `[OH][K]`, `[K][Br]`. These are not intermediates anyone would synthesise.
+  They are declined only because they are not in PaRoutes n1, so the planner
+  asks for a synthesis of sodium hydroxide, and the branch dies. This is a
+  stock-coverage result, not a model limitation: a different inventory, which
+  the engine accepts, ends those branches at a terminal instead. Nothing in
+  the engine needs to change for it.
+
+One declined entry, `NN(N)[N](N)[Hg]([NH2])[N]([Na])[O][Na]`, is a generator
+artifact rather than a reagent - it is not a sensible species - and a decline is
+the right outcome for it.
+
+## What this number is not
+
+81.7% is a capability measurement on this set under this budget. It is not a
+generalisation claim: both checkpoints are trained on Pistachio and the overlap
+with this labelled set has not been audited, which the manifests record rather
+than argue away. A target whose route the generator effectively memorised and
+one it reasoned to are indistinguishable here.
+
+A verified route is structurally sound and nothing further. No conditions are
+proposed, no quantities or yields appear, and the forward checker's agreement
+is evidence about a second model trained on the same corpus, with correlated
+errors, and not independent confirmation. The frozen round-trip measurement in
+`../evidence-discrimination-2026-12-09/` is the reason the forward check stays
+auxiliary rather than required: made mandatory it would refuse 4.43% of
+expert-plausible chemistry, an order of magnitude above the 0.4% ceiling.
+
+Timings are not a benchmark. An earlier run over these same targets was
+interrupted, so the prediction store was already warm for most of this batch
+and the seconds column measures replay rather than cold inference. The 1,755
+forward cache hits against 356 fresh inferences are not all attributable to
+that: a forward check repeats within a run too. Logical expansions are the
+budget actually spent and are counted whether or not inference ran, which is
+why 2,405 of them sit beside 356 inferences.
+
+## Files
+
+- `development-plan-batch.json` - the full report: the pins, the budget, the
+  summary and one record per target, produced by `scripts/plan_batch.py`.

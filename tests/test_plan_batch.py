@@ -212,7 +212,7 @@ def test_a_target_the_engine_will_not_accept_does_not_end_the_batch():
         def prepare(self, target, config):
             raise ValueError("not a molecule")
 
-    entry = _record(None, Refusing(), "not-a-smiles", None)
+    entry = _record(Refusing(), "not-a-smiles", None)
     assert entry["state"] == "error"
     assert entry["run_id"] is None
     assert entry["solved"] is False

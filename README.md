@@ -238,6 +238,15 @@ See [route regeneration](docs/route-regeneration.md) for registration, the
 declined-input contract and the limitations that belong with any number from
 this path.
 
+On the pinned labelled set it regenerated 98 of 120 targets - 481
+verifier-reconstructed routes, no failed runs - and every one of the 22 that
+did not come back had exhausted its expansion budget with no candidate route
+rather than failing a check. Both checkpoints are trained on Pistachio with
+unaudited overlap against that set, so this is a capability measurement and not
+a generalisation claim; the
+[regeneration report](evaluation/reports/regeneration-2026-12-09/README.md)
+states what the number is and is not.
+
 ## Check reactions and complete routes
 
 Use **Check a reaction** with reaction SMILES in `reactants>>product` form,
