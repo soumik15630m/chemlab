@@ -451,9 +451,10 @@ section supports or contradicts the chemistry; it reports what the corpus holds.
   against the pinned stock snapshot, and bound every step to its adapter
   prediction record. It says nothing about whether a reaction runs in a flask.
 - No feasibility probability or confidence tier is implied or available.
-- Five verified routes per target is the configured `route_limit`, not a count
-  of distinct chemistry. Several routes per target differ only in a reagent
-  choice or a tautomer that identity-v1 deliberately does not merge.
+- The verified route count per target is the configured `route_limit`, not a
+  count of distinct chemistry. Measured over 527 published routes, half are the
+  same plan with one reagent swapped and 1 per cent are tautomer respellings
+  that identity-v1 deliberately does not merge; 527 routes carry 242 plans.
 - The forward checker's misses are recorded separately from the structural
   results and did not prune the search.
 - Input 3's result came from a changed `max_depth`. It is reported beside the
@@ -495,6 +496,102 @@ routes and depth 6, so it describes a configuration that is no longer pinned.
 That report now says so. **The 120-target batch has not been re-run, and until
 it is there is no recovery figure for the current pins.**
 
+## What the chemist who supplied the inputs said about the reports
+
+The five report PDFs in `pdf/` were sent back to the chemist who supplied the
+targets. Four drew comments. This is an informal read, not a scored assessment,
+and it is recorded because it is the only external judgement available.
+
+| input | comment | what the engine had published |
+| --- | --- | --- |
+| 1 | correct to route 5, odd from route 6 | routes 1-6 forward consistent, 7-10 forward conflict |
+| 2 | all routes wrong | routes 1-2 forward consistent, 3-10 forward conflict |
+| 3 | the target structure itself is wrong, his error | 8 routes, all forward conflict |
+| 4 | starting materials right, the logic is a fallacy | 10 routes, none forward consistent |
+| 5 | no comment | 8 routes, all forward conflict |
+
+Three things follow, and they are not the same thing.
+
+The structural contracts are untouched by this. No comment disputes that a
+route reaches its target, that its terminals are in the pinned stock, or that
+its steps bind to their prediction records. That is what the verifier certifies.
+
+The forward checker agreed on input 4, where it declined to call any of ten
+routes consistent, and was one position out on input 1. On input 2 it was
+wrong: it published two routes as forward consistent that the chemist rejects
+outright. `consistent` means the forward model re-predicts the product from
+those precursors. Two models agreeing is not evidence that the chemistry is
+right, and here it was not.
+
+Input 3 is void as a test of the engine. The target was mis-drawn at source, so
+the run planned a different molecule competently; it is not evidence either way.
+
+Input 2 is the substantive failure: the intended chemistry did not appear
+anywhere in ten published routes. The chemist offered the correct starting
+materials. With those in hand the question becomes answerable rather than
+rhetorical - whether the precursor is in the pinned stock, whether the
+disconnection lies within `max_depth`, and whether it appears anywhere in the
+beam - and that is worth doing before any conclusion about model quality.
+
+## How much of the published list is distinct chemistry
+
+Raising `route_limit` buys slots, not ideas. Measured over 527 published routes
+- the five supplied inputs under the re-pinned config, plus all 98 solved runs
+of the baseline 120-target batch:
+
+| | routes | share |
+| --- | --- | --- |
+| published | 527 | |
+| tautomer respellings | 6 | 1.1 per cent |
+| same plan, one reagent swapped | 266 | 50.5 per cent |
+| one-step routes, counted apart | 29 | |
+| distinct plans | 242 | |
+
+About 2.2 published routes per distinct plan. Of the 95 baseline runs that
+filled all five slots, the number of distinct plans behind them is 1 in 19
+runs, 2 in 39, 3 in 23, 4 in 13 and 5 in one - median two. Input 5 publishes
+eight routes carrying two plans.
+
+The measurement separates three levels and does not conflate them. Level 0 is
+published identity, what the engine counts. Level 1 replaces every molecule with
+its RDKit canonical tautomer; two routes that collapse here are one reaction
+written twice. Level 2 compares only the step products, so routes that collapse
+at level 2 but not level 1 are the same sequence of intermediates reached with a
+different starting material - real diversity, thinner than the slot count
+suggests, and reported apart from duplication rather than added to it.
+
+One-step routes are excluded from the variant count. A one-step route's product
+multiset is just the target, so every direct disconnection would otherwise
+collapse into a single "plan"; those are genuinely different disconnections.
+Including them put the variant figure at 279 instead of 266.
+
+Controls run before the measurement and abort it on failure: the three
+pyrazolone spellings the planner itself emitted must merge, and ethyl, methyl
+and tert-butyl acetoacetate, benzaldehyde against malononitrile, and pyrazolone
+against methylpyrazole must all stay distinct. No molecule failed
+canonicalization, and a molecule that cannot be canonicalized is kept under its
+published spelling rather than merged.
+
+Per supplied input:
+
+| input | published | tautomer-distinct | distinct plans |
+| --- | --- | --- | --- |
+| 1 | 10 | 8 | 3 |
+| 2 | 10 | 10 | 5 |
+| 3 | 8 | 8 | 3 |
+| 4 | 10 | 10 | 3 |
+| 5 | 8 | 8 | 2 |
+
+**identity-v1 is unchanged.** Tautomer canonicalization is used here as a
+measuring instrument only. Nothing in this section is a proposal to merge
+tautomers in identity, search, stock or deduplication, which would be an
+identity policy change and is not made here.
+
+This also qualifies the external reading of input 1 recorded above: the first
+few published routes are a small number of real ideas written several ways, and
+the implausible ones begin where the planner runs out of good proposals and
+still has slots to fill.
+
 ## Files
 
 - `var/sriram-inputs.json` - the inputs as supplied
@@ -507,6 +604,11 @@ it is there is no recovery figure for the current pins.**
 - `var/precedent-mapped-40.log` and `.json` - the same twelve with the mapper
   registered, plus the 60 library controls
 - `mapping-parity.json` - the mapper parity gate, beside this file
+- `pdf/` - one report PDF per supplied input, written by
+  `chemlab.reporting.pdf.report_pdf` from bundles re-read through
+  `read_bundle`; `pdf/README.md` records the provenance and the file checks
+- `var/route-redundancy.json` and `var/redundancy-spec.json` - the distinctness
+  measurement and the runs it covers
 - Bundles: run IDs in the planner records, under `var/plan-store/bundles/`
 
 The analysis scripts in `var/` are untracked working files, not deliverables.
@@ -531,6 +633,17 @@ correct pairing.
   than a negative one.
 - **`max_depth` 6 was too shallow for this chemistry.** Two of five supplied
   targets were depth-bound at the pinned setting; it is now 8.
+- **Half the published list is one reagent swap away from another entry.** 266
+  of 527 routes; 242 distinct plans. Tautomer non-merging, flagged earlier as
+  the cause, accounts for 6 routes across 103 runs - real, but an order of
+  magnitude smaller than the reagent variance. Narrowing either one means
+  changing deduplication or ranking, which is frozen methodology and the
+  owner's decision, so nothing has been changed here.
+- **The engine published two forward-consistent routes that the supplying
+  chemist rejects outright** (input 2), and the intended chemistry appeared in
+  none of ten. Forward agreement between the backward and forward models is not
+  evidence of correct chemistry, and this is the first case where that gap is
+  attested from outside the project rather than argued from the contract.
 - The test suite passes in both places: 439 passed and 3 skipped on the Windows
   host, 442 passed and none skipped in a disposable Linux container mounting
   this tree and the Valence source. All three host skips are environment, not
