@@ -14,7 +14,7 @@ solved inside the original expansion budget.
 | Input | Verdict on the proposed reaction |
 | --- | --- |
 | 1 | **Correct, but incomplete as written.** The engine's one-step route is the same reaction with the two missing components restored: ethyl acetoacetate + malononitrile + hydrazine + benzaldehyde. The three-component form is confirmed by the forward model at rank 1. |
-| 2 | **Incomplete; one component missing.** Cyanoacetamide alone cannot give the target. The engine reaches it from ethyl cyanoacetate and an isoindoline, then ammonia - the last step confirmed at rank 1. It does not use cyanoacetamide. |
+| 2 | **Incomplete; one component missing.** Cyanoacetamide alone cannot give the target. The exported routes reach it from ethyl cyanoacetate and an isoindoline, then ammonia - the last step confirmed at rank 1. The model does offer your cyanoacetamide disconnection, third in its beam, paired with the lactim ether of isoindolinone; it is the rank-derived score, not the chemistry, that keeps it out of the routes. |
 | 3 | **Wrong precursor.** Malononitrile and the thiohydantoin are right; pyridoxal 5'-phosphate is not. The target carries its phosphate on the 3-O with the pyran oxygen bonded straight to the ring, so the phosphate must go on *after* the ring closes. One carbon too many, confirmed independently by the forward model. |
 | 4 | **Correct at 2:2, as you suspected.** The engine recovers exactly that stoichiometry as Knoevenagel, then Michael addition of the second acetone, then cyclisation. The first two steps are confirmed at rank 1. |
 | 5 | **Correct in substance.** The engine builds the fused triazaacenaphthylene from 2-aminobenzimidazole rather than taking it pre-formed, then condenses with the spiro-oxindole-pyran from ethyl cyanoacetate, malononitrile and isatin. |
@@ -154,6 +154,60 @@ termination reasons and budgets spent are unchanged. The field is dropped from
 the serialized payload when it is zero, so existing search records keep their
 content addresses.
 
+## What the search is actually ranking
+
+Input 2 raised a question the routes could not answer: when the engine does not
+use a proposed precursor, is that because the model cannot produce the
+disconnection, or because it was ranked out? Asking the adapter directly settled
+it for input 2 - the disconnection is there, at rank 2 - and the answer turned
+out to generalise further than that one input.
+
+The score ChemLab records for a candidate, and turns into the search cost, is a
+function of beam rank alone. It carries nothing about the molecule.
+
+Upstream ranks a candidate by the earliest beam position it reached, breaking
+ties by how often it repeats across augmentations. Its own docstring says the
+raw scores "cannot be directly interpreted as a (log) probability". At the
+pinned `augmentation_size` of 1 a candidate occupies exactly one position, so
+that reduces to its rank:
+
+| Rank | Score | Search cost |
+| --- | --- | --- |
+| 0 | 0.969795015 | 0.0307 |
+| 1 | 0.028932311 | 3.5428 |
+| 2 | 0.001214400 | 6.7135 |
+| 3 | 0.000055515 | 9.7989 |
+| 4 | 0.000002626 | 12.8501 |
+| 5 | 0.000000126 | 15.8842 |
+
+Measured, not inferred: across the 1,865 stored backward predictions in this
+tree, every score is reproduced from its rank and candidate count to float32
+precision, worst absolute deviation 4.0e-08. Ranks 5 through 9 carry exactly one
+value each across all 1,865.
+
+The model's own confidence does exist - the provider records it beside the score,
+in `position_prob_tuple`, and ChemLab retains the full metadata in the
+prediction record. It just takes no part in the cost. At rank 0 that recorded
+confidence spans 0.0000 to 0.9969 across the same predictions while the cost
+stays 0.0307. A top-beam guess and a top-beam certainty are the same number to
+the search.
+
+Two consequences matter for reading these results:
+
+- Route cost is a sum of per-rank constants, so two routes whose steps sit at
+  the same multiset of ranks have identical cost by construction. Ties in the
+  route ordering are structural, not coincidence.
+- A disconnection offered at rank 2 carries a fixed 6.68 penalty against rank 0
+  however good it is. That is the whole explanation for input 2.
+
+Nothing here was changed. The manifest declares the score as a probability and
+the planner takes its negative log, which honours the declared direction and the
+pinned provider's documented output; the cost transformation, temperature, beam
+and augmentation size are all frozen evaluation parameters. The behaviour is now
+recorded in `docs/dependency-adaptations.md` and held by
+`tests/test_model_score_semantics.py`, which calls the pinned upstream helper
+and fails if a later provider starts returning a real likelihood.
+
 ## The reactions recovered
 
 **Input 1** - route 1 is one step, and it is the supplied reaction completed:
@@ -182,7 +236,21 @@ rather than from cyanoacetamide directly:
     CCOC(=O)/C(C#N)=C1\NCc2ccccc21 + N  ->  target
 
 The supplied single precursor, cyanoacetamide, does not appear as a terminal in
-any recovered route.
+any recovered route. That is a fact about the five routes, not about the model:
+asked for the target directly, the model does propose the sender's
+disconnection, third in its beam.
+
+    rank 0  score 0.96980  CCOC(=O)/C(C#N)=C1\NCc2ccccc21 . N
+    rank 1  score 0.02893  CCOC(=O)C(C#N)=C1NCc2ccccc21 . N
+    rank 2  score 0.00121  CCOC1=NCc2ccccc21 . N#CCC(N)=O      <- cyanoacetamide
+    rank 3  score 0.00006  COC(=O)/C(C#N)=C1\NCc2ccccc21 . N
+
+Cyanoacetamide condensing with the lactim ether of isoindolinone is the sender's
+chemistry, and it is in the pinned beam. What keeps it out of the routes is the
+score, and the score is a function of rank alone - see the section below. Its
+cost is fixed at 6.7135 against 0.0307 for rank 0, whatever the chemistry.
+Asking for more candidates cannot change this: `beam_size` is pinned at 10, so
+no requested count returns more.
 
 **Input 5** - route 1 forms the spiro-oxindole-pyran from ethyl cyanoacetate,
 malononitrile and isatin, then condenses it with 2-aminobenzimidazole. The

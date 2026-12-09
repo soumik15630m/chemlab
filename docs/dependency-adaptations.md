@@ -77,6 +77,49 @@ tests and fresh-process tests with different Python hash seeds. Validation statu
 and reports are recorded in `RESEARCH.md`; this adaptation is not an unbounded
 proof of the upstream implementation.
 
+## RetroChimera / RootAligned scoring - rank-derived probability, no adaptation
+
+Observed in the installed provider at the pinned decoding settings (`beam_size`
+10, `augmentation_size` 1, `probability_from_score_temperature` 3.0): the
+candidate score ChemLab records and costs is a function of beam rank alone.
+Upstream ranks a candidate by the earliest beam position it reached
+(`best_pos`), with ties broken by how often it repeats across augmentations
+(`total_rr`), and its own docstring states that the raw scores "cannot be
+directly interpreted as a (log) probability". At one augmentation a candidate
+occupies a single position, so `best_pos` is its rank and `total_rr` is
+1 / (rank + 1), leaving nothing of the molecule in the number.
+
+Measured over the 1,865 stored backward predictions in this tree: every score is
+reproduced from its rank and candidate count to float32 precision, worst
+absolute deviation 4.0e-08, and ranks 5 to 9 carry exactly one value each. The
+search cost per rank for a full beam is 0.0307, 3.5428, 6.7135, 9.7989, 12.8501,
+15.8842, 18.9086, 21.9269, 24.9411, 27.9525.
+
+The provider does record a per-candidate confidence beside it, in
+`position_prob_tuple`. At rank 0 that confidence spans 0.0000 to 0.9969 across
+the same predictions while the cost stays 0.0307, so a top-beam guess and a
+top-beam certainty are indistinguishable to the search.
+
+Adaptation: none, deliberately. The manifest declares `score_semantics`
+"probability" and `score_cost` takes `-log(score)`, which honours the declared
+score direction and the pinned provider's documented output. Nothing is
+rescaled or substituted, and the complete provider metadata is retained inside
+the adapter prediction record, so the unused confidence remains available to
+later analysis without being promoted into a cost.
+
+Consequences are recorded rather than repaired here. Route cost is a sum of
+per-rank constants, so two routes whose steps occupy the same multiset of ranks
+have equal cost by construction rather than by coincidence; and a disconnection
+the model offers at rank 2 carries a fixed 6.68 penalty against rank 0 however
+good it is. Changing the cost transformation, the temperature, the beam or the
+augmentation size would change frozen evaluation parameters.
+
+Validation: `tests/test_model_score_semantics.py` calls the pinned upstream
+scoring helper directly and holds the rank-determined values, the cost ordering
+and the probability-to-cost transformation. It asserts that two candidate sets
+at the same ranks score identically, which is the property that fails first if a
+later provider starts returning a real likelihood.
+
 ## RDKit 2026.9.1 / RDChiral 1.1.0
 
 Identity-v1 explicitly removes map numbers only for identity keys and preserves
