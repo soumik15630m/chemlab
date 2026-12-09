@@ -94,14 +94,18 @@ Measured, it buys less than it looks like it should. On the targets that hit a
 decline it removed every one of them and regenerated no additional target,
 while spending more budget and returning fewer verified routes: the molecules
 it un-declines are reagents the stock snapshot lacks, so the planner starts
-trying to synthesise them instead of ending the branch. It also has a known
-limit. A respelled molecule that is itself a step product fails the verifier's
-`binding` check, because that check compares the candidate product against the
-effective inference input and respelling makes those two different strings for
-one molecule. Use the mode to let such a molecule be reached as a precursor,
-not to build routes through its synthesis, and prefer a stock snapshot that
+trying to synthesise them instead of ending the branch. Prefer a stock snapshot that
 contains the reagents. The numbers are in
 `evaluation/reports/regeneration-2026-12-09/`.
+
+Measuring it also exposed a defect in the verifier, since fixed. A respelled
+molecule appearing as a step product could not bind to its prediction record,
+because the `binding` check compared the candidate product against the recorded
+effective input as strings. It now re-derives that input from the manifest's
+declared setting and demands exact equality against it, so a step binds to what
+the model was actually asked and to nothing else. Reports produced by that
+verifier record `verification-v1.4`, or `verification-v1.5` under
+`round-trip-required`.
 
 ## Limitations to state with any number from this path
 

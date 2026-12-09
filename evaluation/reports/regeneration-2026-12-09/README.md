@@ -150,12 +150,14 @@ organometallic/inorganic split above would not have predicted:
 | targets regenerated | 8 | 8 |
 | declined expansions | 17 | 0 |
 | candidate routes | 36 | 33 |
-| routes the verifier reconstructed | 36 | 32 |
+| routes the verifier reconstructed | 36 | 33 |
 | logical expansions spent | 381 | 436 |
 | `budget_exhausted` | 4 | 6 |
 
+Both arms above were run under `verification-v1.4`.
+
 So it removes every decline and recovers no target. Not one of the three
-unsolved targets solved, and the arm came back with four fewer verified routes
+unsolved targets solved, and the arm came back with three fewer verified routes
 for 55 more expansions. The reason is visible in the per-target records: a
 molecule that used to end a branch is now expandable, so the planner spends
 budget trying to synthesise it. `C=CCCC(O)CC(=C)C` is the clearest case - 5
@@ -170,26 +172,45 @@ sodium hydroxide instead of refusing to discuss it, which is worse. The fix for
 that coverage is an inventory that contains bulk reagents, which the engine
 already accepts.
 
-### One route the verifier rejected, and why it was right to
+### The rejection this exposed, and the check it changed
 
-The respelled arm is also the first batch where a verifier rejection appeared
-on live planner output rather than on a fixture: 33 candidates, 32 verified.
-The rejected route is for `C#CC(O)c1cccnc1`, and its first step fails
-`binding:s0` with `Candidate product is not the effective inference input`.
+The first run of this arm came back 33 candidates, 32 verified - the first
+verifier rejection on live planner output rather than on a fixture. The
+rejected route was for `C#CC(O)c1cccnc1`, failing `binding:s0` with
+`Candidate product is not the effective inference input`. That step's product
+was `C#[C][Mg][Cl]`, the respelled molecule itself: the prediction record held
+the effective input the model was given, `C#C[Mg]Cl`, the route step named the
+canonical identity, and the check compared two different strings for one
+molecule.
 
-That step's product is `C#[C][Mg][Cl]` - the respelled molecule itself. The
-prediction record holds the effective input the model was given, `C#C[Mg]Cl`,
-and the route step names the canonical identity, so the binding check compares
-two different strings for one molecule and refuses to bind the step. The
-verifier is behaving exactly as its contract requires: it will not accept a
-step it cannot resolve to a prediction record.
+The verifier was right to refuse - it will not accept a step it cannot resolve
+to a prediction record - but the comparison was asking the wrong question. It
+now re-derives the expected input from the manifest and demands exact equality
+against that:
 
-It does mean the mode is incomplete rather than merely opt-in. It was built so
-a declined molecule could be expanded as a precursor, and it holds for that;
-but when the respelled molecule is itself a step product, the step cannot be
-verified. Making the binding check compare identities rather than strings
-would resolve it, and that is a change to a mandatory verifier check, so it is
-not made here.
+```
+prediction.effective_input != effective_input(manifest, product.canonical_smiles)
+```
+
+So a step binds to the input the declared setting actually produces. This is
+not a relaxation to identity equality, which would accept any spelling of the
+right molecule: `[CH3][Mg]Br` and `C[Mg][Br]` are the same molecule written
+ways no manifest here emits, and both still fail to bind.
+
+Because the accepted set changed, the label moved with it. Reports now record
+`verification-v1.4`, or `verification-v1.5` under `round-trip-required`, rather
+than silently redefining what `verification-v1.2` meant. The batch journal
+binds that policy too, so records from either side of the change cannot be
+summed together.
+
+The numbers above are the re-run under the new policy. Two things are worth
+reading off it. The respelled arm is now 33 of 33, so the fix resolved exactly
+that rejection and introduced nothing. And the `identity` arm reproduced its
+earlier run exactly - same 8 solved, same 36 candidates and 36 verified, same
+381 expansions, same termination reasons - which is what a change confined to
+manifests that declare a spelling should do to a manifest that declares none.
+The 120-target result above was produced under a manifest of that kind, and
+under `verification-v1.2`; the change does not reach it.
 
 ## What this number is not
 
@@ -220,4 +241,6 @@ why 2,405 of them sit beside 356 inferences.
 - `development-plan-batch.json` - the full report: the pins, the budget, the
   summary and one record per target, produced by `scripts/plan_batch.py`.
 - `development-plan-batch-respelled-declined.json` - the same, for the 11
-  declined targets under `bare_organic_spelling`.
+  declined targets under `bare_organic_spelling` and `verification-v1.4`.
+- `development-plan-batch-identity-declined.json` - the `identity` arm on those
+  same 11 targets under `verification-v1.4`, for a like-for-like comparison.
