@@ -368,6 +368,12 @@ class SearchResult(Record):
     #: coverage is recorded rather than inferred from a missing route.
     unsupported_expansions: int = 0
     unsupported_molecules: tuple[str, ...] = ()
+    #: Otherwise expandable nodes the depth cap refused. A search can spend its
+    #: whole expansion budget on branches the cap had already cut and terminate
+    #: as budget_exhausted, which names the wrong limit; this separates the two.
+    #: It counts refusals, not distinct molecules, so it can exceed the budget.
+    depth_limited_expansions: int = 0
+    depth_limited_molecules: tuple[str, ...] = ()
 
     @model_serializer(mode="wrap")
     def preserve_legacy_encoding(self, handler):
@@ -375,6 +381,9 @@ class SearchResult(Record):
         data = handler(self)
         if not data.get("unsupported_expansions"):
             for key in ("unsupported_expansions", "unsupported_molecules"):
+                data.pop(key, None)
+        if not data.get("depth_limited_expansions"):
+            for key in ("depth_limited_expansions", "depth_limited_molecules"):
                 data.pop(key, None)
         if data.get("precedent_policy") == "disabled":
             for key in (

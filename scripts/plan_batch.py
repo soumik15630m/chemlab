@@ -234,6 +234,11 @@ def _record(app: Application, target: str, config: RunConfig) -> dict[str, Any]:
             # an absent route reads as absent chemistry.
             "unsupported_expansions": search.get("unsupported_expansions", 0),
             "unsupported_molecules": search.get("unsupported_molecules", []),
+            # Which limit actually bound. A target can exhaust the expansion
+            # budget entirely on branches the depth cap had already cut, and
+            # budget_exhausted alone would send the next run after more budget.
+            "depth_limited_expansions": search.get("depth_limited_expansions", 0),
+            "depth_limited_molecules": search.get("depth_limited_molecules", []),
             # Logical expansions are the primary budget; the bundle records
             # actual inference counts for the forward model only.
             "forward_inferences": (manifest.get("forward_statistics") or {}).get(

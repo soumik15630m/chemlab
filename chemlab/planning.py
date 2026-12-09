@@ -127,7 +127,31 @@ class BudgetedRetroStar(RetroStarSearch):
         self.discoveries: Counter[str] = Counter()
         self.provenance: dict[str, list[Route]] = {}
         self.last_nodes = -1
+        self.depth_limited = 0
+        self.depth_limited_molecules: set[str] = set()
         super().__init__(reaction_model=model, **kwargs)
+
+    def can_expand_node(self, node, graph) -> bool:
+        """Count what the depth cap refused, without changing what it refuses.
+
+        Asked through the public predicate with the cap lifted for this one
+        node, rather than by re-deriving upstream's eligibility rules here: a
+        second copy of those rules would drift from the version we pin.
+        """
+        allowed = super().can_expand_node(node, graph)
+        if allowed or node.is_expanded or node.depth < self.max_expansion_depth:
+            return allowed
+        cap = self.max_expansion_depth
+        self.max_expansion_depth = node.depth + 1
+        try:
+            expandable_if_deeper = super().can_expand_node(node, graph)
+        finally:
+            self.max_expansion_depth = cap
+        if expandable_if_deeper:
+            self.depth_limited += 1
+            if isinstance(node, OrNode):
+                self.depth_limited_molecules.add(node.mol.smiles)
+        return allowed
 
     def stable_node_key(self, node, graph):
         path = []
@@ -289,4 +313,6 @@ def search(
         library_refs=tuple(sorted(expander.library_refs)) if expander else (),
         unsupported_expansions=model.unsupported_expansions,
         unsupported_molecules=tuple(sorted(set(model.unsupported_molecules))),
+        depth_limited_expansions=algorithm.depth_limited,
+        depth_limited_molecules=tuple(sorted(algorithm.depth_limited_molecules)),
     )
