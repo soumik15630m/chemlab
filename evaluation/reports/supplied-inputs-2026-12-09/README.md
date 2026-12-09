@@ -5,6 +5,23 @@ records what the engine does with them. Nothing here was added to the stock, the
 corpus, the reaction library or any model: the inputs were run against the
 already-pinned artifacts.
 
+## The short answer
+
+All five targets were reached, with five verified routes each. Four solved under
+the pinned configuration; input 3 needed `max_depth` raised from 6 to 8 and then
+solved inside the original expansion budget.
+
+| Input | Verdict on the proposed reaction |
+| --- | --- |
+| 1 | **Correct, but incomplete as written.** The engine's one-step route is the same reaction with the two missing components restored: ethyl acetoacetate + malononitrile + hydrazine + benzaldehyde. The three-component form is confirmed by the forward model at rank 1. |
+| 2 | **Incomplete; one component missing.** Cyanoacetamide alone cannot give the target. The engine reaches it from ethyl cyanoacetate and an isoindoline, then ammonia - the last step confirmed at rank 1. It does not use cyanoacetamide. |
+| 3 | **Wrong precursor.** Malononitrile and the thiohydantoin are right; pyridoxal 5'-phosphate is not. The target carries its phosphate on the 3-O with the pyran oxygen bonded straight to the ring, so the phosphate must go on *after* the ring closes. One carbon too many, confirmed independently by the forward model. |
+| 4 | **Correct at 2:2, as you suspected.** The engine recovers exactly that stoichiometry as Knoevenagel, then Michael addition of the second acetone, then cyclisation. The first two steps are confirmed at rank 1. |
+| 5 | **Correct in substance.** The engine builds the fused triazaacenaphthylene from 2-aminobenzimidazole rather than taking it pre-formed, then condenses with the spiro-oxindole-pyran from ethyl cyanoacetate, malononitrile and isatin. |
+
+None of the five has an exact reported match in the Lowe patent corpus, which is
+a statement about that corpus and not about the chemistry.
+
 ## What was run
 
 | Pin | Value |
