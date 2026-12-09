@@ -13,13 +13,27 @@ def test_mapper_interpreter_symlink_keeps_the_selected_virtual_environment(tmp_p
     base.write_text("base interpreter", encoding="ascii")
     selected = tmp_path / "mapping-venv" / "bin" / "python"
     selected.parent.mkdir(parents=True)
-    selected.symlink_to(base)
+    try:
+        selected.symlink_to(base)
+    except OSError as exc:
+        # Windows withholds symlink creation without Developer Mode or elevation.
+        # The contract itself stays covered by the resolution test below.
+        pytest.skip(f"this host refused to create the symlink fixture: {exc}")
     assert mapper_command(selected) == (
         str(selected),
         "-m",
         "chemlab.evidence.mapping_worker",
     )
     assert mapper_command(selected)[0] != str(base)
+
+
+def test_mapper_command_never_resolves_the_selected_interpreter(tmp_path):
+    # absolute() hands over the path as written. resolve() would collapse this to
+    # <tmp>/mapping-venv/bin/python, and for a venv whose interpreter is a symlink
+    # it would hand over the base interpreter and its packages instead.
+    written = tmp_path / "mapping-venv" / "bin" / ".." / "bin" / "python"
+    assert mapper_command(written)[0] == str(written)
+    assert mapper_command(written)[0] != str(written.resolve())
 
 
 def test_compose_initialization_gate_and_persistent_mounts():
