@@ -89,6 +89,36 @@ budget, was the only thing blocking it. The recorded termination reason
 `budget_exhausted` was accurate but pointed at the wrong limit, because every
 expansion was being spent on branches the depth cap had already cut.
 
+### Which limit bound
+
+That diagnosis had to be made by hand, because nothing in the record
+distinguished "needs more budget" from "needs more depth". The search now counts
+the otherwise expandable nodes the depth cap refused, and reports them as
+`depth_limited_expansions` beside the existing counters. Re-running the same
+five targets under the same pinned config:
+
+| Input | Solved | Expansions | Depth refusals | Distinct molecules |
+| --- | --- | --- | --- | --- |
+| 1 | yes | 3 | 0 | 0 |
+| 2 | yes | 10 | 0 | 0 |
+| 3 | no | 50 | 340 | 88 |
+| 4 | yes | 5 | 0 | 0 |
+| 5 | yes | 47 | 418 | 116 |
+
+Input 3's 340 refusals name the limit directly. The counter stays at zero for
+the three targets that solved comfortably, so a non-zero value means something.
+
+Input 5 is the result worth keeping: it **solved**, but only after 47 of its 50
+expansions, with 418 refusals behind it. It was fighting the same depth cap and
+nearly failed for the same reason - which the previous record, reporting only
+`requested_route_count_reached`, gave no way to see.
+
+The counter changes no search decision. It asks the same public predicate with
+the cap lifted for one node and restores it immediately; routes, cost order,
+termination reasons and budgets spent are unchanged. The field is dropped from
+the serialized payload when it is zero, so existing search records keep their
+content addresses.
+
 ## The reactions recovered
 
 **Input 1** - route 1 is one step, and it is the supplied reaction completed:
@@ -183,6 +213,22 @@ mapping interpreter is not built here.
 
 - `var/sriram-inputs.json` - the inputs as supplied
 - `var/sriram-plans.json` - planner records, pinned config
+- `var/sriram-plans-v2.json` - the same runs with the depth-refusal counter
 - `var/input3-depth8.json` - input 3 at max_depth 8, original budget
 - `var/precedent.log` - the twelve lookups
 - Bundles: run IDs in the planner records, under `var/plan-store/bundles/`
+
+## Still open
+
+- **No mapper is registered**, so `context_precedent` and the mapping-dependent
+  edit checks report `unknown` for every input. Template-level precedent is the
+  evidence that would speak to these reactions even with no exact match in the
+  corpus, and it is the one piece missing. The rxnmapper weights are on disk;
+  the isolated mapping interpreter is not built in this environment.
+- **`max_depth` 6 is too shallow for this chemistry.** Two of five supplied
+  targets were depth-bound at the pinned setting. The pinned value is part of
+  the frozen configuration for the 120-target regeneration run and was not
+  changed here; whether to re-pin it is a separate decision.
+- The test suite was run on the host (435 passed, 1 skipped). The pinned
+  Docker test image could not be built during this work: `pip` could not reach
+  files.pythonhosted.org without timing out.
