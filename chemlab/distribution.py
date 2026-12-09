@@ -36,6 +36,19 @@ def ensure_no_active_chemical_jobs(conn: sqlite3.Connection) -> None:
             raise IntegrityError("Runtime snapshot contains active chemical verification jobs")
 
 
+def unsafe_archive_name(name: str) -> bool:
+    """Whether an archive member name could place a file outside the staging tree.
+
+    Judged as a stored name rather than a filesystem path. zipfile rewrites os.sep
+    inside member names on both write and read, so on Windows a hostile backslash
+    is normalized before a caller ever sees it and only a name check applies.
+    """
+    path = PurePosixPath(name)
+    return (
+        path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name or str(path) != name
+    )
+
+
 def validate_runtime(root: Path) -> dict:
     with closing(sqlite3.connect(root / "index.sqlite3")) as conn:
         ensure_no_active_chemical_jobs(conn)
@@ -148,14 +161,7 @@ def restore_runtime(archive_path: Path, destination: Path) -> dict:
             if len(names) != len(set(names)) or set(names) != {*files, "snapshot.json"}:
                 raise IntegrityError("Runtime archive has unlisted, missing or duplicate members")
             for name, expected in files.items():
-                path = PurePosixPath(name)
-                if (
-                    path.is_absolute()
-                    or ".." in path.parts
-                    or "\\" in name
-                    or ":" in name
-                    or str(path) != name
-                ):
+                if unsafe_archive_name(name):
                     raise IntegrityError("Unsafe runtime archive path")
                 info = archive.getinfo(name)
                 if info.is_dir() or info.file_size != expected["size"]:
