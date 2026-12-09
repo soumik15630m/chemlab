@@ -174,6 +174,49 @@ the ring, at the position where pyridoxal carries its CH2OH - so the target is
 not reachable from pyridoxal 5'-phosphate, and the phosphate has to go on after
 the ring is closed.
 
+## What the forward model says about the recovered routes
+
+The forward checker ran over every step of every exported route during
+verification, at the pinned `forward_k` of 10. Those outcomes are recorded in
+the bundles and are read here rather than re-run.
+
+| Input | Steps confirmed | Steps not reproduced | Routes consistent |
+| --- | --- | --- | --- |
+| 1 | 7 | 1 | 4 of 5 |
+| 2 | 14 | 5 | 2 of 5 |
+| 3 (depth 8) | 46 | 10 | 0 of 5 |
+| 4 | 6 | 9 | 0 of 5 |
+| 5 | 8 | 7 | 0 of 5 |
+| total | 81 | 32 | - |
+
+Confirmed means the forward model reproduced that step's exact product identity
+inside its top 10. The pattern is consistent and it is the useful result:
+
+- **The three-component pyranopyrazole step is confirmed at rank 1.**
+  `CC1=NNC(=O)C1 + N#CCC#N + O=Cc1ccccc1 -> target`, and the same step from
+  either pyrazolone tautomer, all at rank 1. The only step the model failed for
+  input 1 is the single-step four-component route.
+- **Two of the three steps of input 4's 2:2 sequence are confirmed at rank 1**:
+  the Knoevenagel `CC(C)=O + N#CCC#N -> CC(C)=C(C#N)C#N` and the Michael
+  addition of the second acetone. The final cyclisation is not reproduced.
+- **Input 3's key steps are confirmed**: the pyran closure with malononitrile at
+  rank 1, thiohydantoin formation at rank 2, and the **final phosphorylation at
+  rank 2**. That is independent support for the ordering the route proposes, and
+  for the reading that the phosphate cannot be present before the ring closes.
+- Input 2's final amidation and input 5's cyanogen bromide route to
+  2-aminobenzimidazole are both confirmed at rank 1.
+
+So the forward model, trained on general patent data and shown none of these
+inputs, reproduces 81 of 113 recovered steps. Where it fails it fails in one
+direction: steps that condense three or four components at once. Read with the
+direct probe above, the model does this chemistry one bond-forming event at a
+time; the engine's staged routes are inside its competence and the one-pot
+version is not.
+
+Per the engine's own contract, a `conflict` route is still structurally
+verified: forward evidence is recorded separately and never pruned the search.
+A failure to reproduce a step is not a finding that the step is wrong.
+
 ## Reported precedent
 
 Twelve identity lookups were run against the Lowe corpus - each proposed
