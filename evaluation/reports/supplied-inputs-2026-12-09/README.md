@@ -22,6 +22,24 @@ The reaction library was already built on disk and is now registered as
 `lowe-v1`. It is a general public patent corpus; none of the five inputs was
 added to it.
 
+## Nothing was added for these inputs
+
+The stock snapshot is the pinned `paroutes-n1-v2`,
+`da881da157db588f50516eb986c678b592d584b59cf850838f50124c180633b8`, 13,432
+molecules, unchanged. Every starting material the recovered routes use was
+already in it: benzaldehyde, malononitrile, ethyl and methyl acetoacetate,
+hydrazine, acetone, isatin, ethyl cyanoacetate, o-phenylenediamine.
+
+One detail worth keeping: `Cc1cc(O)n[nH]1` is in the snapshot and
+`Cc1cc(O)[nH]n1` is not, though they are tautomers of the same pyrazolone with
+one InChIKey skeleton. identity-v1 does not merge tautomers, by design, so the
+engine treats them as separate availability facts. Two of input 1's five routes
+differ only by that distinction.
+
+No molecule, reaction, template or corpus record was added, and no model was
+retrained or fine-tuned. The reaction library is the general Lowe patent corpus
+as built on 2026-12-09, registered unchanged.
+
 ## Identity
 
 All five targets and all six proposed reactions parse under identity-v1, and in
