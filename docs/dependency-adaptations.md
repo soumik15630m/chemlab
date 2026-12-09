@@ -5,6 +5,25 @@ is isolated in project-owned adapters and must pass contract tests against the
 pinned versions. Changes here are not automatically safe because upstream is
 widely used.
 
+## pebble 5.2.3 - spawn context accepted at runtime, not statically on Windows
+
+Observed: `chemlab.evidence.bounded` must run dependency calls under a spawn
+context, because a forked worker would inherit RDKit and torch state. pebble
+accepts a context through a structural `Protocol` whose own docstring names
+`SpawnContext` as intended-compatible. On Windows the static match still fails:
+typeshed types `SpawnContext.Pipe` as returning `PipeConnection`, while the
+Protocol asks for `Connection`.
+
+Adaptation: a single `# type: ignore[arg-type]` on that one call, with the
+reason beside it. No runtime behaviour is changed and no upstream patch is
+carried; the start method stays spawn.
+
+Validation: `tests/test_bounded_dependencies.py` asserts the runtime contract
+the suppression stands on - the context reports `spawn`, exposes the three
+members pebble uses, round-trips a message through its `Pipe`, and runs a task
+through a `ProcessPool` built on it. If a future pebble or typeshed makes the
+annotation match, mypy reports the ignore as unused and it can go.
+
 ## valence-chem - external chemistry engine, consumed through one boundary
 
 Valence is a separate project, not published to an index. The required revision
