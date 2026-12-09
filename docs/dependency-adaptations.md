@@ -27,8 +27,8 @@ annotation match, mypy reports the ignore as unused and it can go.
 ## valence-chem - external chemistry engine, consumed through one boundary
 
 Valence is a separate project, not published to an index. The required revision
-is commit `71c7c2253fee3dd9d794ca5d2184b7ee88c2182b` on its `main` branch,
-ruleset `valence-ruleset-0.6.0`, boundary `valence-verdict-v1`. `valence-chem`
+is commit `3e5e52a` on its `main` branch, ruleset
+`valence-ruleset-0.7.0`, boundary `valence-verdict-v1`. `valence-chem`
 is declared as a dependency because `chemlab.evidence.chemical_checks` imports
 it unconditionally; the revision is recorded here rather than as a resolvable
 pin because there is no index entry to pin against.
@@ -38,6 +38,13 @@ Adaptation:
 - `chemlab/adapters/valence_boundary.py` is the only module that imports it, and
   it imports only the `verdict` boundary plus `assess_reaction`. Nothing reaches
   into a layer module.
+- Valence 0.7.0 added L4, a physical layer that shells out to a pinned `xtb`
+  binary. ChemLab does not install xtb and does not want it: L4 is in Valence's
+  `OPTIONAL_LAYERS`, so it runs only for a caller that names the layer, and
+  `valence_boundary.assess` names none. Verified at this boundary rather than
+  assumed - the returned payload carries no L4 verdict, no mention of xtb, and
+  the call still takes about 17 ms. If a future ChemLab feature wants a
+  reaction energy, it must ask for the layer and budget seconds per species.
 - The adapter pins the interpreted ruleset major version and refuses to
   interpret a verdict from outside it, because an added refuting rule upstream
   can turn a previously consistent claim into a refuted one.
