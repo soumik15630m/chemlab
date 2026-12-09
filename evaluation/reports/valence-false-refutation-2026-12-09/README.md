@@ -103,6 +103,22 @@ false is not coverage, and a coverage number bought with one is not worth
 keeping. Whatever makes those rows implausible, this engine no longer claims to
 know it.
 
+## Robustness of the new entry points
+
+`assess_molecule`, `describe_molecule` and `assess_mixture` were built against
+hand-written fixtures, and reported-reaction rows are where a toolkit call
+raises instead of answering: charged species, isotopes, salts, radicals and the
+occasional nonsense extraction.
+
+Swept over 2,000 clean rows of the same library: **7,029 molecules and 1,868
+mixtures, zero crashes**. `assess_molecule` returned `consistent` 7,028 times
+and `refuted` once - the same mis-written norbornadiene. A crash would have
+been recorded as an error rather than a pass, and there were none.
+
+That is a robustness result, not a chemistry one. 7,028 consistent verdicts
+mean the encoded rules found nothing to contradict, which is what the scope
+text says it means and no more.
+
 ## Promotion
 
 Both rules now clear the ceiling on this set. Neither is promoted.
