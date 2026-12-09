@@ -1,0 +1,188 @@
+# Five supplied targets and their proposed reactions
+
+Five target molecules were supplied with a proposed reaction for each. This
+records what the engine does with them. Nothing here was added to the stock, the
+corpus, the reaction library or any model: the inputs were run against the
+already-pinned artifacts.
+
+## What was run
+
+| Pin | Value |
+| --- | --- |
+| backward model | `generator-v1`, `57d8e4affd2c0e49e329b5cb6869836ca8c4ecf12aa5694aafd913de52852eaf` |
+| forward model | `checker-v1`, `d06ac2112d3b76473207824ecc8317b021028be99bd7b6447c1d643e762a2e53` |
+| stock | PaRoutes n1 v2, `da881da157db588f50516eb986c678b592d584b59cf850838f50124c180633b8` |
+| reaction library | Lowe USPTO grants 1976-Sep2016, CC0-1.0, DOI 10.6084/m9.figshare.5104873.v1 |
+| library counts | 1,693,472 accepted rows, 646,284 unique reactions, identity-v1 |
+| context library | rdchiral 1.1.0, 181,033 distinct templates |
+| plan config | prediction_count 10, forward_k 10, expansions 50, routes 5, max_depth 6, seed 0 |
+| verification | `verification-v1.4` |
+
+The reaction library was already built on disk and is now registered as
+`lowe-v1`. It is a general public patent corpus; none of the five inputs was
+added to it.
+
+## Identity
+
+All five targets and all six proposed reactions parse under identity-v1, and in
+every case the proposed product is the *same molecule* as the stated target.
+That includes input 3 and input 5, where the proposed product was written with
+different ring numbering (`%10`, `%11`) than the target.
+
+## Atom accounting on the proposed reactions
+
+| Input | Product C/N | Listed C/N | Reading |
+| --- | --- | --- | --- |
+| 1 | 14 / 4 | 6 / 2 | short two components |
+| 2 | 11 / 3 | 3 / 2 | short one component |
+| 3 | 13 / 5 | 14 / 5 | one carbon too many |
+| 4 (1:1) | 12 / 4 | 6 / 2 | short, as supplied |
+| 4 (2:2) | 12 / 4 | 12 / 4 | balanced |
+| 5 | 21 / 6 | 21 / 6 | balanced |
+
+Inputs 1, 2 and 4-as-1:1 cannot be one-step transformations as written: the
+product contains atoms no listed precursor supplies. Input 4 at the 2:2
+stoichiometry, which the sender supplied as an alternative, is balanced.
+
+## The forward checker
+
+At the frozen `forward_k` of 10, the forward model reproduced the stated target
+for **none** of the six proposed reactions. That result is about the proposed
+reactions, not only about the model:
+
+- **Input 1.** Ranks 1 and 4 are `Cc1cc(O)[nH]n1` and `Cc1cc(O)n[nH]1`, the two
+  tautomers of 5-methyl-pyrazol-3-one. That is exactly the correct product of
+  the two precursors that were actually listed. The model is right about the
+  chemistry it was given; the target needs benzaldehyde and malononitrile, which
+  the proposal omits.
+- **Input 3.** Rank 7 is
+  `Cc1ncc(COP(=O)(O)O)c2c1OC(N)=C(C#N)C2C1NC(=S)NC1=O` - the full
+  three-component adduct of the listed precursors, C14H14N5O6PS. The stated
+  target is C13H12N5O6PS. The model's answer differs from the target in exactly
+  the way the atom count predicted: it keeps the 5'-CH2-O-phosphate, whereas the
+  target has the phosphate on the 3-O and no CH2 at all.
+- **Inputs 4 (2:2) and 5.** Predictions land in the right structural family -
+  2-amino-3-cyano rings for 4, the spiro-oxindole linkage for 5 - but with a
+  different ring heteroatom or a truncated scaffold.
+
+Read together: this forward model predicts single condensation steps, not
+one-pot multicomponent cascades. It is not evidence that the proposed chemistry
+is wrong.
+
+## The planner
+
+Under the pinned config, four of the five targets were solved with five
+verified routes each.
+
+| Input | Solved | Verified routes | Expansions | Termination |
+| --- | --- | --- | --- | --- |
+| 1 | yes | 5 | 3 | route count reached |
+| 2 | yes | 5 | 10 | route count reached |
+| 3 | no | 0 | 50 | budget exhausted |
+| 4 | yes | 5 | 5 | route count reached |
+| 5 | yes | 5 | 47 | route count reached |
+
+Input 3 was then re-run with `max_depth` raised from 6 to 8, leaving the
+50-expansion budget untouched. It solved with five verified routes using **39
+expansions** - fewer than the original budget. The depth cap, not the expansion
+budget, was the only thing blocking it. The recorded termination reason
+`budget_exhausted` was accurate but pointed at the wrong limit, because every
+expansion was being spent on branches the depth cap had already cut.
+
+## The reactions recovered
+
+**Input 1** - route 1 is one step, and it is the supplied reaction completed:
+
+    CCOC(=O)CC(C)=O + N#CCC#N + NN + O=Cc1ccccc1
+      ->  Cc1n[nH]c2c1C(c1ccccc1)C(C#N)=C(N)O2
+
+Ethyl acetoacetate, malononitrile, hydrazine and benzaldehyde - the same ethyl
+ester the sender wrote, plus the two components the proposal left out. Other
+routes stage it through the pyrazolone first.
+
+**Input 4** - route 1 recovers the 2:2 stoichiometry the sender said the
+one-line format could not express, as three steps:
+
+    CC(C)=O + N#CCC#N                   ->  CC(C)=C(C#N)C#N
+    CC(C)=C(C#N)C#N + CC(C)=O           ->  CC(=O)CC(C)(C)C(C#N)C#N
+    CC(=O)CC(C)(C)C(C#N)C#N + N#CCC#N   ->  target
+
+Knoevenagel, then Michael addition of the second acetone, then cyclisation with
+the second malononitrile. Net: two acetone and two malononitrile.
+
+**Input 2** - all five routes converge on the same last step, an ester to amide
+conversion, reaching the target from ethyl cyanoacetate and an isoindoline
+rather than from cyanoacetamide directly:
+
+    CCOC(=O)/C(C#N)=C1\NCc2ccccc21 + N  ->  target
+
+The supplied single precursor, cyanoacetamide, does not appear as a terminal in
+any recovered route.
+
+**Input 5** - route 1 forms the spiro-oxindole-pyran from ethyl cyanoacetate,
+malononitrile and isatin, then condenses it with 2-aminobenzimidazole. The
+sender supplied the fused triazaacenaphthylene pre-formed; the engine builds it
+instead. Routes 2, 3 and 5 make 2-aminobenzimidazole from cyanogen bromide and
+o-phenylenediamine, which is ordinary chemistry. **Routes 1 and 4 contain a step
+that is not sensible as a forward reaction** - a large drug-like amine
+fragmenting to 2-aminobenzimidazole - and should be disregarded.
+
+**Input 3** - the eleven-step route 1 builds the pyridoxal core, closes the
+pyran ring with malononitrile, adds the supplied thiohydantoin, and
+phosphorylates the phenol **last**:
+
+    CC(=O)Oc1cnc(C)c(OC(C)=O)c1C(=O)Cl + N#CCC#N
+      ->  Cc1ncc2oc(N)c(C#N)c(=O)c2c1O
+    Cc1ncc2oc(N)c(C#N)c(=O)c2c1O + O=C1CNC(=S)N1
+      ->  Cc1ncc2c(c1O)C(C1NC(=S)NC1=O)C(C#N)=C(N)O2
+    COP(=O)(OC)OC + Cc1ncc2c(c1O)C(...)C(C#N)=C(N)O2  ->  target
+
+Two of the three supplied precursors are right: malononitrile and the
+thiohydantoin both appear. The pyridoxal 5'-phosphate is the wrong one. In the
+target the phosphate sits on the 3-O and the pyran oxygen is bonded straight to
+the ring, at the position where pyridoxal carries its CH2OH - so the target is
+not reachable from pyridoxal 5'-phosphate, and the phosphate has to go on after
+the ring is closed.
+
+## Reported precedent
+
+Twelve identity lookups were run against the Lowe corpus - each proposed
+reaction and each engine-recovered key step. **All twelve returned
+`no_exact_reported_match`.**
+
+That number means something only because the same lookup was run as a positive
+control over 40 reactions drawn from the library's own stored rows: **40 of 40
+were found**. The lookup works; the absences are real.
+
+Lowe covers US patent *grants* to September 2016. These multicomponent
+heterocycle condensations are largely journal chemistry, much of it later. No
+exact reported match is not a failed reaction check and is not evidence against
+the chemistry.
+
+`context_precedent` could not be evaluated: it requires a validated atom
+mapping, and no mapper is registered in this store, so it reports
+`validated_mapping_required`. The rxnmapper weights are on disk but the isolated
+mapping interpreter is not built here.
+
+## What these results are not
+
+- **Verified means structurally reconstructed.** The verifier rebuilt each
+  exported route independently, checked the requested root and every terminal
+  against the pinned stock snapshot, and bound every step to its adapter
+  prediction record. It says nothing about whether a reaction runs in a flask.
+- No feasibility probability or confidence tier is implied or available.
+- Five verified routes per target is the configured `route_limit`, not a count
+  of distinct chemistry. Several routes per target differ only in a reagent
+  choice or a tautomer that identity-v1 deliberately does not merge.
+- The forward checker's misses are recorded separately from the structural
+  results and did not prune the search.
+- Input 3's result came from a changed `max_depth`. It is reported beside the
+  pinned-config result, not in place of it.
+
+## Files
+
+- `var/sriram-inputs.json` - the inputs as supplied
+- `var/sriram-plans.json` - planner records, pinned config
+- `var/input3-depth8.json` - input 3 at max_depth 8, original budget
+- `var/precedent.log` - the twelve lookups
+- Bundles: run IDs in the planner records, under `var/plan-store/bundles/`
