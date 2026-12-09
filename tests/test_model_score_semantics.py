@@ -80,9 +80,12 @@ def test_two_unrelated_candidate_sets_at_the_same_ranks_score_identically():
     second = provider_probabilities(range(BEAM))
     assert first == second
     # And the value at each rank is pinned, so a changed provider is visible here.
-    assert first[0] == pytest.approx(0.969795015, abs=1e-8)
-    assert first[1] == pytest.approx(0.028932311, abs=1e-8)
-    assert first[2] == pytest.approx(0.001214400, abs=1e-8)
+    # These are the values recorded in this tree's predictions. The provider
+    # softmaxes in float32, so the tolerance is single precision rather than the
+    # last bit: a float64 recomputation of the same formula differs by ~3e-8.
+    assert first[0] == pytest.approx(0.9697950482368469, abs=1e-7)
+    assert first[1] == pytest.approx(0.028932303190231323, abs=1e-7)
+    assert first[2] == pytest.approx(0.0012144006323069334, abs=1e-7)
 
 
 def test_the_search_cost_rises_with_rank_and_is_fixed_for_a_full_beam():
