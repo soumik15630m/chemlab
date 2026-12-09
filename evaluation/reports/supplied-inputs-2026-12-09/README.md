@@ -13,11 +13,11 @@ solved inside the original expansion budget.
 
 | Input | Verdict on the proposed reaction |
 | --- | --- |
-| 1 | **Correct, but incomplete as written.** The engine's one-step route is the same reaction with the two missing components restored: ethyl acetoacetate + malononitrile + hydrazine + benzaldehyde. The three-component form is confirmed by the forward model at rank 1. |
+| 1 | **Correct, but incomplete as written.** The engine recovers the same reaction with the two missing components restored: ethyl acetoacetate + malononitrile + hydrazine + benzaldehyde. Staged through the pyrazolone it is forward-consistent and the three-component step is confirmed at rank 1; condensed into a single four-component step it is contradicted by the forward model. |
 | 2 | **Incomplete; one component missing.** Cyanoacetamide alone cannot give the target. The exported routes reach it from ethyl cyanoacetate and an isoindoline, then ammonia - the last step confirmed at rank 1. The model does offer your cyanoacetamide disconnection, third in its beam, paired with the lactim ether of isoindolinone; it is the rank-derived score, not the chemistry, that keeps it out of the routes. |
 | 3 | **Wrong precursor.** Malononitrile and the thiohydantoin are right; pyridoxal 5'-phosphate is not. The target carries its phosphate on the 3-O with the pyran oxygen bonded straight to the ring, so the phosphate must go on *after* the ring closes. One carbon too many, confirmed independently by the forward model. |
 | 4 | **Correct at 2:2, as you suspected.** The engine recovers exactly that stoichiometry as Knoevenagel, then Michael addition of the second acetone, then cyclisation. The first two steps are confirmed at rank 1. |
-| 5 | **Correct in substance.** The engine builds the fused triazaacenaphthylene from 2-aminobenzimidazole rather than taking it pre-formed, then condenses with the spiro-oxindole-pyran from ethyl cyanoacetate, malononitrile and isatin. |
+| 5 | **Correct in substance.** The engine builds the fused triazaacenaphthylene from 2-aminobenzimidazole rather than taking it pre-formed, then condenses with the spiro-oxindole-pyran from ethyl cyanoacetate, malononitrile and isatin. Use positions 1 to 3; positions 4 and 5 route through an implausible fragmentation, which the forward checker flags. |
 
 None of the five has an exact reported match in the Lowe patent corpus, which is
 a statement about that corpus and not about the chemistry.
@@ -210,16 +210,38 @@ and fails if a later provider starts returning a real likelihood.
 
 ## The reactions recovered
 
-**Input 1** - route 1 is one step, and it is the supplied reaction completed:
+Route numbers below are published positions in the bundle, and each carries its
+own verification outcome. A route's report is joined to it through the
+`report_ref` the bundle's group entry pairs with its `route_ref`; a report holds
+no route reference of its own, so that pairing is the only correct join.
+
+An earlier draft of this report numbered routes by iterating bundle objects and
+named the wrong ones - for input 5 it sent the reader to positions 1 and 4 when
+the implausible step is in 4 and 5. The aggregate forward table below never
+depended on that ordering and is unchanged.
+
+**Input 1** - the one-step form of the supplied reaction is position 5:
 
     CCOC(=O)CC(C)=O + N#CCC#N + NN + O=Cc1ccccc1
       ->  Cc1n[nH]c2c1C(c1ccccc1)C(C#N)=C(N)O2
 
 Ethyl acetoacetate, malononitrile, hydrazine and benzaldehyde - the same ethyl
-ester the sender wrote, plus the two components the proposal left out. Other
-routes stage it through the pyrazolone first.
+ester the sender wrote, plus the two components the proposal left out. It is
+structurally verified, but it is the only one of the five the forward model
+contradicts (`forward:s0` fails), and condensing four components in one step is
+exactly what this forward model does not confirm.
 
-**Input 4** - route 1 recovers the 2:2 stoichiometry the sender said the
+Positions 1 to 4 stage it through the pyrazolone and are `verified_consistent`,
+with no failing check. Position 1:
+
+    CCOC(=O)CC(C)=O + NN                           ->  CC1=NNC(=O)C1
+    CC1=NNC(=O)C1 + N#CCC#N + O=Cc1ccccc1          ->  target
+
+Position 4 is the single-step three-component condensation from the pyrazolone
+already in stock. So the sender's chemistry is confirmed in its three-component
+form, staged; the all-in-one-step version is not.
+
+**Input 4** - position 2 recovers the 2:2 stoichiometry the sender said the
 one-line format could not express, as three steps:
 
     CC(C)=O + N#CCC#N                   ->  CC(C)=C(C#N)C#N
@@ -227,7 +249,10 @@ one-line format could not express, as three steps:
     CC(=O)CC(C)(C)C(C#N)C#N + N#CCC#N   ->  target
 
 Knoevenagel, then Michael addition of the second acetone, then cyclisation with
-the second malononitrile. Net: two acetone and two malononitrile.
+the second malononitrile. Net: two acetone and two malononitrile. Its first two
+steps are confirmed; only the final cyclisation is contradicted, and it is the
+cleanest of the five - every other position fails two forward checks. All five
+of input 4's routes are `verified_other_evidence`, none `verified_consistent`.
 
 **Input 2** - all five routes converge on the same last step, an ester to amide
 conversion, reaching the target from ethyl cyanoacetate and an isoindoline
@@ -252,16 +277,26 @@ cost is fixed at 6.7135 against 0.0307 for rank 0, whatever the chemistry.
 Asking for more candidates cannot change this: `beam_size` is pinned at 10, so
 no requested count returns more.
 
-**Input 5** - route 1 forms the spiro-oxindole-pyran from ethyl cyanoacetate,
-malononitrile and isatin, then condenses it with 2-aminobenzimidazole. The
-sender supplied the fused triazaacenaphthylene pre-formed; the engine builds it
-instead. Routes 2, 3 and 5 make 2-aminobenzimidazole from cyanogen bromide and
-o-phenylenediamine, which is ordinary chemistry. **Routes 1 and 4 contain a step
-that is not sensible as a forward reaction** - a large drug-like amine
-fragmenting to 2-aminobenzimidazole - and should be disregarded.
+**Input 5** - every route forms the spiro-oxindole-pyran from a cyanoacetate
+ester, a malononitrile or cyanoacetamide and isatin, then condenses it with
+2-aminobenzimidazole. The sender supplied the fused triazaacenaphthylene
+pre-formed; the engine builds it instead. Positions 1, 2 and 3 make the
+2-aminobenzimidazole from cyanogen bromide and o-phenylenediamine, which is
+ordinary chemistry.
 
-**Input 3** - the eleven-step route 1 builds the pyridoxal core, closes the
-pyran ring with malononitrile, adds the supplied thiohydantoin, and
+**Positions 4 and 5 contain a step that is not sensible as a forward
+reaction** - a large drug-like amine fragmenting to 2-aminobenzimidazole:
+
+    NCCN1CCC(Nc2nc3ccccc3n2Cc2ccc(F)cc2)CC1  ->  Nc1nc2ccccc2[nH]1
+
+Disregard those two. Worth saying plainly: the forward checker caught it. Those
+two positions are the only ones failing two forward checks rather than one, and
+the extra failure is exactly that step, `forward:s1 fail no_matching_product`.
+All five of input 5's routes are `verified_other_evidence` with
+`forward_status` conflict, so none was presented as forward-consistent.
+
+**Input 3** - position 2 is the eleven-step route; it builds the pyridoxal core,
+closes the pyran ring with malononitrile, adds the supplied thiohydantoin, and
 phosphorylates the phenol **last**:
 
     CC(=O)Oc1cnc(C)c(OC(C)=O)c1C(=O)Cl + N#CCC#N
