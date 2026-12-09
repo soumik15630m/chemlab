@@ -1,3 +1,4 @@
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -6,7 +7,7 @@ from chemlab.adapters.models import ModelService
 from chemlab.application import Application
 from chemlab.records import Corpus, PrecedentSource, canonical_bytes, digest
 from chemlab.reporting.bundles import publish, read_bundle
-from chemlab.store import IntegrityError
+from chemlab.store import IntegrityError, Store
 from chemlab.verification import verify
 
 
@@ -110,3 +111,17 @@ def test_final_reference_cannot_supply_evidence(lab):
 
 def test_hash_is_stable_for_dictionary_order():
     assert digest({"a": 1, "b": 2}) == digest({"b": 2, "a": 1})
+
+
+def test_no_database_handle_outlives_a_store_operation(tmp_path):
+    # SQLite removes the WAL sidecars when the last connection closes and keeps
+    # them while one is open, so their absence is the portable evidence that the
+    # handle is gone. Exports and restores move the store directory, which a
+    # surviving handle blocks outright on Windows.
+    store = Store(tmp_path / "store")
+    ref = store.put("stock", {"smiles": ["C"]}, adapter_prediction=False)
+    store.cache_put({"query": "C"}, ref)
+    assert store.cache_get({"query": "C"}) == ref
+    for suffix in ("-wal", "-shm"):
+        assert not store.db.with_name(store.db.name + suffix).exists()
+    shutil.rmtree(store.root)

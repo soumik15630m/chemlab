@@ -10,7 +10,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from copy import copy
 from functools import lru_cache
 from itertools import islice
@@ -168,7 +168,10 @@ def build_library(
     database = output / "reactions.sqlite3"
     counts: Counter = Counter()
     errors: Counter = Counter()
-    with ProcessPoolExecutor(max_workers=workers) as pool, sqlite3.connect(database) as conn:
+    with (
+        ProcessPoolExecutor(max_workers=workers) as pool,
+        closing(sqlite3.connect(database)) as conn,
+    ):
         conn.executescript("""
             PRAGMA journal_mode=DELETE;
             CREATE TABLE records (
