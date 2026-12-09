@@ -61,6 +61,35 @@ source bindings and requires a rejection for each. 481 is also not a discovery
 count. 95 targets stopped because the configured 5 routes had been found, so
 the figure is bounded by `route_limit` rather than by what exists.
 
+## One route, in full
+
+A rate says nothing about what comes out. This is the first verified route for
+`CC(C)(O)c1nc(N)c2ccccn12`, read off its bundle, every terminal in the stock
+snapshot:
+
+| Step | Product | From |
+| ---: | --- | --- |
+| 1 | `CC(=O)C(=O)NCc1ccccn1` | `CCOC(=O)C(C)=O` + `NCc1ccccn1` |
+| 2 | `CC(=O)c1ncc2ccccn12` | step 1 |
+| 3 | `CC(C)(O)c1ncc2ccccn12` | step 2 + `[CH3][Mg][Br]` |
+| 4 | `CC(C)(O)c1nc(Br)c2ccccn12` | step 3 + `O=C1CCC(=O)N1Br` |
+| 5 | `CC(C)(O)c1nc(N=C(c2ccccc2)c2ccccc2)c2ccccn12` | step 4 + `N=C(c1ccccc1)c1ccccc1` |
+| 6 | `CC(C)(O)c1nc(N)c2ccccn12` | step 5 |
+
+Read as chemistry: ethyl pyruvate condensed with 2-picolylamine, cyclised to
+the acetyl imidazo[1,2-a]pyridine, methyl Grignard onto the ketone to give the
+tertiary alcohol, NBS bromination, Buchwald amination with benzophenone imine,
+then imine hydrolysis to the free amine. Six steps, each a named
+transformation, with the protecting-group strategy a chemist would choose for
+that amine.
+
+Which is worth stating carefully. The route is recognisable, and recognisable
+is not feasible: no conditions, equivalents, temperatures or workups appear
+anywhere in it, and nothing here says the sequence runs. Note also that
+`[CH3][Mg][Br]` is a terminal in step 3 - it is in the stock snapshot, so it
+was never expanded and never declined. The declines below are organometallics
+that are not.
+
 ## The 22 targets that did not come back
 
 All 22 exhausted the 50-expansion budget with zero candidate routes. None of
