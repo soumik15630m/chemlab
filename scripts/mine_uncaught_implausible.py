@@ -27,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from valence.reactivity import group_delta
+from valence.l2_reactivity.transformation import group_delta
 
 from chemlab.evidence.chemical_checks import POLICY, assess_reaction
 from chemlab.evidence.reaction_library import reaction_input

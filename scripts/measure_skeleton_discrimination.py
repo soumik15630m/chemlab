@@ -27,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from valence.skeleton import MCS_SETTINGS, coverage
+from valence.l1_conservation.skeleton import MCS_SETTINGS, coverage
 
 from chemlab.evidence.reaction_library import reaction_input
 from chemlab.records import canonical_bytes, digest
