@@ -14,7 +14,7 @@ solved inside the original expansion budget.
 | Input | Verdict on the proposed reaction |
 | --- | --- |
 | 1 | **Correct, but incomplete as written.** The engine recovers the same reaction with the two missing components restored: ethyl acetoacetate + malononitrile + hydrazine + benzaldehyde. Staged through the pyrazolone it is forward-consistent and the three-component step is confirmed at rank 1; condensed into a single four-component step it is contradicted by the forward model. |
-| 2 | **Incomplete; one component missing.** Cyanoacetamide alone cannot give the target. The exported routes reach it from ethyl cyanoacetate and an isoindoline, then ammonia - the last step confirmed at rank 1. The model does offer your cyanoacetamide disconnection, third in its beam, paired with the lactim ether of isoindolinone; it is the rank-derived score, not the chemistry, that keeps it out of the routes. |
+| 2 | **Your cyanoacetamide is right; it is one component short as written.** Pair it with the lactim ether of isoindolinone and the engine builds a three-step route from it with every step confirmed by the forward model. That route is absent from the pinned five only because the score that orders the search is derived from beam rank. |
 | 3 | **Wrong precursor.** Malononitrile and the thiohydantoin are right; pyridoxal 5'-phosphate is not. The target carries its phosphate on the 3-O with the pyran oxygen bonded straight to the ring, so the phosphate must go on *after* the ring closes. One carbon too many, confirmed independently by the forward model. |
 | 4 | **Correct at 2:2, as you suspected.** The engine recovers exactly that stoichiometry as Knoevenagel, then Michael addition of the second acetone, then cyclisation. The first two steps are confirmed at rank 1. |
 | 5 | **Correct in substance.** The engine builds the fused triazaacenaphthylene from 2-aminobenzimidazole rather than taking it pre-formed, then condenses with the spiro-oxindole-pyran from ethyl cyanoacetate, malononitrile and isatin. Use positions 1 to 3; positions 4 and 5 route through an implausible fragmentation, which the forward checker flags. |
@@ -227,6 +227,10 @@ own verification outcome. A route's report is joined to it through the
 `report_ref` the bundle's group entry pairs with its `route_ref`; a report holds
 no route reference of its own, so that pairing is the only correct join.
 
+A published position is not a cost rank. The bundle groups routes by outcome -
+`verified_consistent` before `verified_other_evidence` - so position 1 is the
+first route in the first non-empty group, not the cheapest route found.
+
 An earlier draft of this report numbered routes by iterating bundle objects and
 named the wrong ones - for input 5 it sent the reader to positions 1 and 4 when
 the implausible step is in 4 and 5. The aggregate forward table below never
@@ -283,11 +287,34 @@ disconnection, third in its beam.
     rank 3  score 0.00006  COC(=O)/C(C#N)=C1\NCc2ccccc21 . N
 
 Cyanoacetamide condensing with the lactim ether of isoindolinone is the sender's
-chemistry, and it is in the pinned beam. What keeps it out of the routes is the
-score, and the score is a function of rank alone - see the section below. Its
+chemistry, and it is in the pinned beam. What keeps it out of the five routes is
+the score, and the score is a function of rank alone - see the section above. Its
 cost is fixed at 6.7135 against 0.0307 for rank 0, whatever the chemistry.
 Asking for more candidates cannot change this: `beam_size` is pinned at 10, so
 no requested count returns more.
+
+So the search was asked for more routes instead. Raising `route_limit` from 5 to
+25 with every other pin untouched - same checkpoints, stock, `prediction_count`
+10, `forward_k` 10, 50 expansions, `max_depth` 6, seed 0 - solved in 23
+expansions and returned 25 verified routes. **One of them is the sender's
+reaction, and the forward model confirms every step of it:**
+
+    O=C1NC(=O)c2ccccc21                  ->  O=C1NCc2ccccc21
+    CC[O+](CC)CC + O=C1NCc2ccccc21       ->  CCOC1=NCc2ccccc21
+    CCOC1=NCc2ccccc21 + N#CCC(N)=O       ->  target
+
+Phthalimide to isoindolinone, the lactim ether with triethyloxonium, then
+cyanoacetamide. It sits in `verified_consistent` with no failing check - the same
+standing as the best of the pinned five, and reached from the precursor the
+sender actually named. A second route at position 23 uses cyanoacetamide too,
+via triethyl orthoformate and benzylamine, but that one has a forward conflict on
+its first step.
+
+This is a route-limit effect, not a depth or budget one: the route is reachable
+at the pinned depth and well inside the pinned budget. It was simply ranked below
+the fifth-cheapest by a cost that reflects beam position rather than chemistry.
+So the honest verdict on input 2 is that the proposal was one component short as
+written, and right about the component it did name.
 
 **Input 5** - every route forms the spiro-oxindole-pyran from a cyanoacetate
 ester, a malononitrile or cyanoacetamide and isatin, then condenses it with
@@ -437,6 +464,8 @@ section supports or contradicts the chemistry; it reports what the corpus holds.
 - `var/sriram-plans.json` - planner records, pinned config
 - `var/sriram-plans-v2.json` - the same runs with the depth-refusal counter
 - `var/input3-depth8.json` - input 3 at max_depth 8, original budget
+- `var/input2-routes25.json` and `-dump.txt` - input 2 at route_limit 25, every
+  other pin unchanged; the cyanoacetamide route is published position 4
 - `var/precedent.log` - the twelve exact lookups
 - `var/precedent-mapped-40.log` and `.json` - the same twelve with the mapper
   registered, plus the 60 library controls
@@ -450,6 +479,12 @@ correct pairing.
 
 ## Still open
 
+- **`route_limit` 5 hides reachable routes, and hides them by rank rather than
+  by chemistry.** Input 2's best answer - the sender's own precursor, every step
+  forward-confirmed - is reachable at the pinned depth and well inside the
+  pinned budget, but sits below the fifth-cheapest route because step cost
+  reflects beam position. Whether to re-pin the route limit is a decision about
+  the frozen configuration and was not taken here.
 - **Context replay is a low-sensitivity instrument.** The mapper is now
   registered and `context_precedent` has been evaluated, but it matched only 20
   of 57 mappable control reactions the corpus itself stores. A null from it is
