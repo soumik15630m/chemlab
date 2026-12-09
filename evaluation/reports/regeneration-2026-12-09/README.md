@@ -26,6 +26,7 @@ rather than counted as a route built.
 | generator | RetroChimeraDeNovo, checkpoint `8f1e56f34e84af97`, tokenizer `96f751c4cafa8724` |
 | checker | ForwardChimeraDeNovo, checkpoint `bb6fe93587508e3b`, tokenizer `caa3ed8f24aacbba` |
 | budget | 10 predictions per expansion, forward k 10, 50 logical expansions, 5 routes requested, max depth 6, seed 0 |
+| superseded by | `configs/evaluation.json`, which now pins 10 routes and max depth 8 |
 | spelling | `identity`: the model is asked for the canonical identity-v1 string, unmodified |
 
 Both checkpoints ran on CPU in float32 at beam size 10 in a disposable
@@ -60,6 +61,15 @@ molecular recurrence, missing AND precursors, stereo conflicts and broken
 source bindings and requires a rejection for each. 481 is also not a discovery
 count. 95 targets stopped because the configured 5 routes had been found, so
 the figure is bounded by `route_limit` rather than by what exists.
+
+**Every number in this report was measured at 5 routes and max depth 6, and
+those are no longer the pinned values.** `configs/evaluation.json` now pins 10
+routes and max depth 8, on the evidence recorded in
+`evaluation/reports/supplied-inputs-2026-12-09/`. Nothing here is retracted - it
+remains an accurate record of that configuration - but it is not comparable to
+any run under the new pins, and the 120-target batch has not been re-run. The
+route-limit observation above is the clearest reason to expect it to move:
+79 per cent of targets were already bounded by the limit that has changed.
 
 ## One route, in full
 

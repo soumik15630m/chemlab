@@ -36,6 +36,7 @@ a statement about that corpus and not about the chemistry.
 | mapper runtime | torch 2.14.1+cpu, transformers 4.51.3, tokenizers 0.21.4, numpy 2.4.6 |
 | mapper settings | seed 0, cpu, float32, deterministic algorithms, 2 threads |
 | plan config | prediction_count 10, forward_k 10, expansions 50, routes 5, max_depth 6, seed 0 |
+| since re-pinned to | routes 10, max_depth 8 - see the section near the end |
 | verification | `verification-v1.4` |
 
 The reaction library was already built on disk and is now registered as
@@ -458,6 +459,42 @@ section supports or contradicts the chemistry; it reports what the corpus holds.
 - Input 3's result came from a changed `max_depth`. It is reported beside the
   pinned-config result, not in place of it.
 
+## The re-pinned parameters
+
+On the owner's decision, two frozen parameters changed. The frozen set now lives
+in `configs/evaluation.json`, tracked, rather than in an untracked working file;
+`configs/local.json` carries the same two values.
+
+| Parameter | Was | Now | Evidence |
+| --- | --- | --- | --- |
+| `max_depth` | 6 | 8 | Input 3 unsolvable at 6, solved at 8 inside the original 50-expansion budget. Input 5 solved only at 47 of 50 expansions with 418 depth refusals behind it. |
+| `route_limit` | 5 | 10 | Input 2's forward-confirmed cyanoacetamide route is cost rank 6. |
+
+`route_limit` 10 rather than 25 because the cost distribution says so. Ranking
+the 25 routes of the diagnostic run by `search_cost`:
+
+    rank  1   0.1227     rank  6   6.7748   <- the cyanoacetamide route
+    rank  2   3.6348     rank  7   6.8362
+    rank  3   3.6348     rank  8   7.1469
+    rank  4   3.6655     rank  9   7.1469
+    rank  5   6.7748     rank 10   7.1776
+                         rank 11  13.8298
+
+Ranks 1 to 10 occupy a single band from 0.12 to 7.18; rank 11 nearly doubles it.
+Ten takes the whole band and stops at the gap. Note also that rank 5 and rank 6
+carry **identical** cost, 6.7748 - so the old limit of 5 cut the answer off
+mid-tie, which is what a cost built from beam rank will keep doing.
+
+Three things this does not do. It does not make the search exhaustive: 10 is
+still a cap, and the regeneration run found 79 per cent of its targets bounded
+by the old one. It does not address the cause - step cost still reflects beam
+position rather than chemistry, and widening the output window only makes that
+cheaper to work around. And it does not carry the previous measurements forward:
+every figure in `evaluation/reports/regeneration-2026-12-09/` was taken at 5
+routes and depth 6, so it describes a configuration that is no longer pinned.
+That report now says so. **The 120-target batch has not been re-run, and until
+it is there is no recovery figure for the current pins.**
+
 ## Files
 
 - `var/sriram-inputs.json` - the inputs as supplied
@@ -479,12 +516,10 @@ correct pairing.
 
 ## Still open
 
-- **`route_limit` 5 hides reachable routes, and hides them by rank rather than
-  by chemistry.** Input 2's best answer - the sender's own precursor, every step
-  forward-confirmed - is reachable at the pinned depth and well inside the
-  pinned budget, but sits below the fifth-cheapest route because step cost
-  reflects beam position. Whether to re-pin the route limit is a decision about
-  the frozen configuration and was not taken here.
+- **Both parameters have been re-pinned on this evidence**, by the project
+  owner's decision: `configs/evaluation.json` now pins `route_limit` 10 and
+  `max_depth` 8, and `configs/local.json` matches. See the section below for
+  what that invalidates.
 - **Context replay is a low-sensitivity instrument.** The mapper is now
   registered and `context_precedent` has been evaluated, but it matched only 20
   of 57 mappable control reactions the corpus itself stores. A null from it is
@@ -494,10 +529,8 @@ correct pairing.
   reactions cannot be mapped with complete product-atom provenance because they
   are atom-short as written. Those three carry no context result at all rather
   than a negative one.
-- **`max_depth` 6 is too shallow for this chemistry.** Two of five supplied
-  targets were depth-bound at the pinned setting. The pinned value is part of
-  the frozen configuration for the 120-target regeneration run and was not
-  changed here; whether to re-pin it is a separate decision.
+- **`max_depth` 6 was too shallow for this chemistry.** Two of five supplied
+  targets were depth-bound at the pinned setting; it is now 8.
 - The test suite passes in both places: 439 passed and 3 skipped on the Windows
   host, 442 passed and none skipped in a disposable Linux container mounting
   this tree and the Valence source. All three host skips are environment, not

@@ -307,6 +307,10 @@ commands from the checkout and use the matching state directory.
 scientific benchmark. Change it deliberately before freezing a final experiment.
 Its route threshold counts distinct candidate route identities before verification.
 
+`configs/evaluation.json` is the frozen evaluation configuration, pinned by
+content address rather than alias. Changing it invalidates comparison with every
+measurement taken under the previous values; record what moved and why.
+
 ## Custom generators
 
 Generation is a replaceable single-step provider; the search engine builds the
