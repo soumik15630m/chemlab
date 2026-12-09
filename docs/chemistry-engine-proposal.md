@@ -247,16 +247,21 @@ row reported-reaction library:
 
 | Finding | Expert-implausible | Expert-plausible | Likelihood ratio |
 | --- | ---: | ---: | ---: |
-| contradiction (any cause) | 64 / 408 | 2 / 406 | 31.8 |
+| contradiction (any cause) | 62 / 408 | 2 / 406 | 30.9 |
 | `element_sourcing` (Valence L1) | 19 / 408 | 0 / 406 | unbounded |
-| `structural_isolability` (Valence L2) | 2 / 408 | 0 / 406 | unbounded |
+| `structural_isolability` (Valence L2) | 0 / 408 | 0 / 406 | none measured |
 | support | 0 / 408 | 1 / 406 | 0.0 |
-| unresolved | 344 / 408 | 403 / 406 | 0.85 |
+| unresolved | 346 / 408 | 403 / 406 | 0.85 |
 
-The new obligations raised contradiction coverage from the frozen run's 62/408
-to 64/408 with 0 false refutations of their own on 406 plausible proposals. They
-are still advisory, and section 10 says why: 0/406 bounds the rate at 0.0074 at
-95% confidence, and the project's own ceiling is 0.004.
+The new obligations left contradiction coverage at the frozen run's 62/408,
+with 0 false refutations of their own on 406 plausible proposals. An earlier
+measurement read 64/408; the two extra catches came from `anti_bredt` firing on
+fused rings, and `evaluation/reports/valence-false-refutation-2026-12-09/`
+records the defect and the rerun. `element_sourcing` carries the whole measured
+contribution, 19/408. Both rules are still advisory, and section 10 says why:
+0/406 bounds the rate at 0.0074 at 95% confidence, and the project's own ceiling
+is 0.004. On 5,000 reported reactions they refute 0 and 1 and do clear it, which
+is a different reference set and not the one the ceiling came from.
 
 One limitation holds across both reports. The archive was built under RDKit
 2026.09.1 and the library refuses to open under anything else, because

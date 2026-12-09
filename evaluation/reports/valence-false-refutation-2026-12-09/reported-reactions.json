@@ -1,0 +1,36 @@
+{
+ "ruleset_version": "valence-ruleset-0.6.0",
+ "reference_set": "lowe reported reactions, every 331th clean row, first 5000",
+ "examined": 5000,
+ "ceiling": 0.004,
+ "clean_sample_needed": 748,
+ "rules": {
+  "L1.balance.deficit": {
+   "refutations": 0,
+   "errors": 0,
+   "examined": 5000,
+   "upper_bound_95": 0.0005989670023148763,
+   "clears_ceiling": true,
+   "examples": []
+  },
+  "L2.structure.isolable": {
+   "refutations": 1,
+   "errors": 0,
+   "examined": 5000,
+   "upper_bound_95": 0.0009484177700043729,
+   "clears_ceiling": true,
+   "examples": [
+    {
+     "source": "lowe-grants-1976-sep2016",
+     "row": 757990,
+     "product": "CC(C)(C)c1ccc(N2C[C@H](Cn3ccnn3)OC2=O)cc1",
+     "precursors": [
+      "C1=C2CCC(=C1)C2",
+      "CC(C)(C)c1ccc(N2C[C@H](CN=[N+]=[N-])OC2=O)cc1"
+     ],
+     "claim": "The precursor C1=C2CCC(=C1)C2 contains a double bond at the bridgehead of a bridged bicyclic system"
+    }
+   ]
+  }
+ }
+}

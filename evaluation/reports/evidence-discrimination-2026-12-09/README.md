@@ -53,6 +53,42 @@ Two limitations bound everything below:
 - **Expert labels are judgements, not experiments.** A ratio here is
   discriminative power against a human label, never evidence of chemical truth.
 
+## Correction, same day: two of these rows were a false refutation
+
+> The numbers below this line are left as they were measured and are no longer
+> current. `structural_isolability` was refuting fused rings. See
+> `../valence-false-refutation-2026-12-09/` for the defect, the fix and the
+> rerun.
+
+The `structural_isolability` row below reads 2/408 on expert-implausible
+proposals and 0/406 on plausible ones, which looked like free coverage. It was
+not. Measuring the same Valence rule against 5,000 reported reactions showed it
+firing on 50 of them, every one a **fused** ring junction rather than a bridged
+one: its bridgehead test accepted any carbon in two rings with three ring
+bonds, which a ring-fusion carbon also satisfies. Steroid enones were being
+refuted.
+
+All four species behind these two rows are fused junctions, 6-6 and 4-6. The
+expert called those rows implausible, so the rule looked right; it was right by
+accident and wrong in its stated reason, citing Bredt's rule on compounds with
+no bridgehead.
+
+After the fix, on the same pinned set with the same `library_ref`,
+`context_ref` and 408/406 counts:
+
+| Finding | This report | Corrected |
+| --- | ---: | ---: |
+| contradiction (any cause) | 64 / 408 | 62 / 408 |
+| `structural_isolability` (Valence L2) | 2 / 408 | 0 / 408 |
+| `element_sourcing` (Valence L1) | 19 / 408 | 19 / 408 |
+| false refutation on plausible | 2 / 406 | 2 / 406 |
+
+So the claim this report makes - that the new obligations raised contradiction
+coverage from 62/408 to 64/408 at no measured cost - does not survive. The
+coverage was 62/408 all along, and the two extra catches were refutations whose
+stated claim was false. `element_sourcing` is unaffected and still carries the
+whole of Valence's measured contribution here.
+
 ## What the checks are worth
 
 | Finding | Expert-implausible | Expert-plausible | Likelihood ratio |

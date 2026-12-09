@@ -27,8 +27,8 @@ annotation match, mypy reports the ignore as unused and it can go.
 ## valence-chem - external chemistry engine, consumed through one boundary
 
 Valence is a separate project, not published to an index. The required revision
-is commit `cb3b8b4af96f0404251340f386de9904758af475` on its `main` branch,
-ruleset `valence-ruleset-0.3.0`, boundary `valence-verdict-v1`. `valence-chem`
+is commit `71c7c2253fee3dd9d794ca5d2184b7ee88c2182b` on its `main` branch,
+ruleset `valence-ruleset-0.6.0`, boundary `valence-verdict-v1`. `valence-chem`
 is declared as a dependency because `chemlab.evidence.chemical_checks` imports
 it unconditionally; the revision is recorded here rather than as a resolvable
 pin because there is no index entry to pin against.
