@@ -156,8 +156,12 @@ fail to reach verified under this profile. Against that the check refutes only
 257 of 408 implausible proposals, so it is both blunter and more expensive than
 the deterministic layer it would sit beside.
 
-`forward_profile` therefore stays `auxiliary`, and `verification-v1.3` stays
-something a caller asks for in writing.
+`forward_profile` therefore stays `auxiliary`, and the required round trip
+stays something a caller asks for in writing. This measurement was made under
+`verification-v1.3`; the policy is now `verification-v1.5` for that profile,
+because the step binding moved afterwards. Nothing in the numbers above depends
+on that change: it only affects manifests that declare a spelling, and this one
+does not.
 
 Two limitations bound the reading. A refusal is evidence about this checkpoint,
 not about the reaction: it means the product did not appear in the top 10 under

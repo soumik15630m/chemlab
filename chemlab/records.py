@@ -306,13 +306,24 @@ class RunConfig(Record):
         return data
 
 
+#: Every meaning the verifier has ever had. A behaviour change adds a label
+#: here rather than redefining one, so two reports that agree on the label
+#: agree on what the word "verified" meant when they were written.
+VerificationPolicy = Literal[
+    "verification-v1",
+    "verification-v1.1",
+    "verification-v1.2",
+    "verification-v1.3",
+    "verification-v1.4",
+    "verification-v1.5",
+]
+
+
 class VerificationReport(Record):
     route_hash: str
     target: str
     stock_ref: str
-    policy: Literal[
-        "verification-v1", "verification-v1.1", "verification-v1.2", "verification-v1.3"
-    ] = "verification-v1.2"
+    policy: VerificationPolicy = "verification-v1.2"
     mapping_profile: Literal["auxiliary", "mapping-required"]
     forward_profile: Literal["auxiliary", "round-trip-required"] = "auxiliary"
     structural_status: Literal["verified", "rejected", "unresolved"]

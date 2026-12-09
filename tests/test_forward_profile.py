@@ -33,7 +33,7 @@ def test_the_default_profile_does_not_appear_in_the_encoding(lab, ester_route):
     report = verify(store, ester_route.model_dump(mode="json"), "CCOC(C)=O", config, forward)
     assert report.forward_profile == "auxiliary"
     assert "forward_profile" not in report.model_dump(mode="json")
-    assert report.policy == "verification-v1.2"
+    assert report.policy == "verification-v1.4"
 
 
 def test_the_default_report_digest_is_unchanged_by_the_new_field(lab, ester_route):
@@ -63,7 +63,7 @@ def test_a_contradicted_round_trip_rejects_under_the_required_profile(lab, ester
     report = verify(store, ester_route.model_dump(mode="json"), "CCOC(C)=O", bound, forward)
     assert report.forward_status == "conflict"
     assert report.structural_status == "rejected"
-    assert report.policy == "verification-v1.3"
+    assert report.policy == "verification-v1.5"
     assert report.forward_profile == "round-trip-required"
     assert next(c for c in report.checks if c.name == "forward:s0").mandatory is True
 

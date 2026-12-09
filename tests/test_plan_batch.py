@@ -234,3 +234,13 @@ def test_a_restriction_asking_for_an_absent_target_is_refused():
 
 def test_an_empty_restriction_selects_nothing_rather_than_everything():
     assert restrict(["CCO", "CCN"], frozenset()) == []
+
+
+def test_a_journal_from_another_verification_policy_is_refused(tmp_path):
+    """ "Verified" is only comparable within one meaning of the word."""
+    bound = dict(BOUND, verification_policy="verification-v1.4")
+    path = _journal(tmp_path, bound, {"target": "CCO", "solved": True})
+    assert resume(path, bound)["CCO"]["solved"] is True
+    with pytest.raises(ValueError) as caught:
+        resume(path, dict(BOUND, verification_policy="verification-v1.2"))
+    assert "different configuration" in str(caught.value)

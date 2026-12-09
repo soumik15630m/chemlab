@@ -250,3 +250,30 @@ def test_a_spelling_the_setting_would_never_emit_does_not_bind(lab, forged):
     assert report.structural_status == "rejected"
     binding = next(c for c in report.checks if c.name == "binding:s0")
     assert binding.status == "fail"
+
+
+def test_the_binding_change_carries_its_own_policy_version(lab):
+    """A report cannot claim a label whose meaning it no longer has.
+
+    `verification-v1.2` rejected a respelled step product. This one accepts it,
+    so it is v1.4, and the round-trip profile moves with it.
+    """
+    from chemlab.verification import verify
+
+    store, *_ = lab
+    route, config, product = _grignard_route(lab, "bare_organic_spelling")
+    data = route.model_dump(mode="json")
+    assert verify(store, data, product, config).policy == "verification-v1.4"
+    strict = config.model_copy(update={"forward_profile": "round-trip-required"})
+    assert verify(store, data, product, strict).policy == "verification-v1.5"
+
+
+def test_every_report_path_carries_the_same_policy(lab):
+    """Including the one taken before a route can even be hashed."""
+    from chemlab.verification import verify
+
+    store, config, *_ = lab
+    unhashable = {"steps": [object()]}
+    report = verify(store, unhashable, "CCOC(C)=O", config)
+    assert report.structural_status == "rejected"
+    assert report.policy == "verification-v1.4"

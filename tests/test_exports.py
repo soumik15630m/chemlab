@@ -141,7 +141,7 @@ def test_pdf_keeps_evidence_scope_and_fixture_warning(published):
         published["id"],
         "Structural: verified",
         "Forward: consistent",
-        "verification-v1.2",
+        "verification-v1.4",
         "Computational fixture",
         "do not prove experimental feasibility",
         "Reaction conditions",

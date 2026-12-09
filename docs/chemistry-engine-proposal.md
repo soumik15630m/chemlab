@@ -122,7 +122,8 @@ reproduce received a clean disposition.
 precedent. Under `round-trip-required` the forward check is mandatory, a
 contradicted step makes the route `rejected`, an unavailable forward model
 leaves it `unresolved` rather than verified, and the report records
-`verification-v1.3`. The default `auxiliary` is byte-identical to the previous
+`verification-v1.5` (`verification-v1.3` before the step binding moved to the
+manifest's declared spelling). The default `auxiliary` is byte-identical to the previous
 behaviour - the field is dropped from the encoding at its default, so no
 existing report's content address moves.
 
@@ -146,7 +147,7 @@ errors and ambiguities, 38 of 406 expert-plausible proposals - 9.4% - would not
 reach verified. The check is a real discriminator (likelihood ratio 14.2) and
 still the wrong thing to make mandatory.
 
-So `auxiliary` stays the default and `verification-v1.3` stays opt-in. What the
+So `auxiliary` stays the default and the required round trip stays opt-in. What the
 profile is for is a caller who has said in writing that they would rather lose
 one route in ten than accept a step their own checker cannot reproduce. The
 result is recorded in

@@ -36,6 +36,7 @@ from chemlab.chemistry import require_molecule
 from chemlab.evidence.checks import load_stock
 from chemlab.records import RunConfig, canonical_bytes
 from chemlab.store import Store
+from chemlab.verification.verifier import verification_policy
 from scripts.measure_evidence_discrimination import (
     INPUT_COLUMN,
     LABEL_COLUMN,
@@ -137,6 +138,10 @@ def binding(labelled: Path, config: RunConfig, stock_size: int) -> dict[str, Any
         "stock_size": stock_size,
         "backward_manifest_ref": config.backward_manifest,
         "forward_manifest_ref": config.forward_manifest,
+        # What "verified" means here. A verifier whose meaning moved carries a
+        # new label, so a journalled record from before the move is refused
+        # rather than counted beside records from after it.
+        "verification_policy": verification_policy(config.forward_profile),
         "budget": {
             "prediction_count": config.prediction_count,
             "forward_k": config.forward_k,

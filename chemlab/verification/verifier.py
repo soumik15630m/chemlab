@@ -20,6 +20,7 @@ from chemlab.records import (
     RunConfig,
     Status,
     StructuralStatus,
+    VerificationPolicy,
     VerificationReport,
     digest,
 )
@@ -33,6 +34,17 @@ def disposition(checks: list[Check]) -> StructuralStatus:
     if any(c.status not in ("pass", "not_applicable") for c in mandatory):
         return "unresolved"
     return "verified"
+
+
+def verification_policy(forward_profile: str) -> VerificationPolicy:
+    """The label whose meaning this verifier has.
+
+    A stronger instrument is recorded as its own policy rather than silently
+    changing an older one's meaning: v1.3 added the required round trip, and
+    v1.4/v1.5 bind a step to the input the manifest's declared spelling
+    produces, which v1.2/v1.3 could not do at all.
+    """
+    return "verification-v1.5" if forward_profile == "round-trip-required" else "verification-v1.4"
 
 
 def verify(
@@ -50,11 +62,7 @@ def verify(
             route_hash=digest({"invalid_source_representation": repr(serialized)}),
             target=target,
             stock_ref=config.stock_ref,
-            policy=(
-                "verification-v1.3"
-                if config.forward_profile == "round-trip-required"
-                else "verification-v1.2"
-            ),
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
             forward_profile=config.forward_profile,
             structural_status="rejected",
@@ -100,11 +108,10 @@ def verify(
             stock_ref=config.stock_ref,
             # A required round trip is a stronger instrument, so it is recorded
             # as its own policy rather than silently changing v1.2's meaning.
-            policy=(
-                "verification-v1.3"
-                if config.forward_profile == "round-trip-required"
-                else "verification-v1.2"
-            ),
+            # v1.4/v1.5 bind a step to the input the manifest's declared
+            # spelling produces; under v1.2/v1.3 a respelled product could not
+            # bind at all, so a report cannot carry the older label.
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
             forward_profile=config.forward_profile,
             structural_status=structural,
@@ -125,11 +132,10 @@ def verify(
             stock_ref=config.stock_ref,
             # A required round trip is a stronger instrument, so it is recorded
             # as its own policy rather than silently changing v1.2's meaning.
-            policy=(
-                "verification-v1.3"
-                if config.forward_profile == "round-trip-required"
-                else "verification-v1.2"
-            ),
+            # v1.4/v1.5 bind a step to the input the manifest's declared
+            # spelling produces; under v1.2/v1.3 a respelled product could not
+            # bind at all, so a report cannot carry the older label.
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
             forward_profile=config.forward_profile,
             structural_status="rejected",
