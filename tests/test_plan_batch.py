@@ -15,6 +15,7 @@ from scripts.plan_batch import (
     JOURNAL_VERSION,
     SOLVED,
     _record,
+    restrict,
     resume,
     summarize,
     targets,
@@ -217,3 +218,19 @@ def test_a_target_the_engine_will_not_accept_does_not_end_the_batch():
     assert entry["run_id"] is None
     assert entry["solved"] is False
     assert "not a molecule" in entry["error"]
+
+
+def test_a_restriction_keeps_the_pinned_order_and_nothing_else():
+    chosen = ["CCO", "CCN", "c1ccccc1"]
+    assert restrict(chosen, frozenset({"c1ccccc1", "CCO"})) == ["CCO", "c1ccccc1"]
+
+
+def test_a_restriction_asking_for_an_absent_target_is_refused():
+    """Silently dropping a name would shrink the denominator without saying so."""
+    with pytest.raises(ValueError) as caught:
+        restrict(["CCO"], frozenset({"CCO", "CCCCCC"}))
+    assert "CCCCCC" in str(caught.value)
+
+
+def test_an_empty_restriction_selects_nothing_rather_than_everything():
+    assert restrict(["CCO", "CCN"], frozenset()) == []

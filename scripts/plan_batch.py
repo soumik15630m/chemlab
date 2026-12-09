@@ -78,6 +78,22 @@ def targets(labelled: Path, stock: frozenset[str], *, allow_unpinned: bool = Fal
     return sorted(found)
 
 
+def restrict(chosen: list[str], only: frozenset[str]) -> list[str]:
+    """`chosen` narrowed to `only`, refusing anything `only` asks for and is not there.
+
+    A restriction filters the pinned target list; it is never a second source
+    of targets. Silently dropping a name would shrink the denominator without
+    saying so, which is the one thing a solve rate cannot survive.
+    """
+    missing = sorted(only - set(chosen))
+    if missing:
+        raise ValueError(
+            "requested targets are not expert-plausible unstocked products of the "
+            f"pinned set: {missing}"
+        )
+    return [target for target in chosen if target in only]
+
+
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Solve rate and why the rest did not solve.
 
@@ -233,6 +249,7 @@ def run_batch(
     limit: int | None = None,
     allow_unpinned: bool = False,
     journal: Path | None = None,
+    only: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     store = Store(store_root)
     config = RunConfig.model_validate(json.loads(config_file.read_text(encoding="utf-8")))
@@ -240,6 +257,8 @@ def run_batch(
     chosen = targets(labelled, stock, allow_unpinned=allow_unpinned)
     if limit is not None:
         chosen = chosen[:limit]
+    if only is not None:
+        chosen = restrict(chosen, only)
     bound = binding(labelled, config, len(stock))
     done = resume(journal, bound) if journal is not None else {}
     if journal is not None and not journal.exists():
@@ -264,6 +283,7 @@ def run_batch(
         print(f">>> [{index}/{len(chosen)}] {outcome} {entry['seconds']}s {target}", flush=True)
     return {
         **bound,
+        "restricted_to": sorted(only) if only is not None else None,
         "solved_criterion": (
             "at least one route with structural_status 'verified': the verifier "
             "rebuilt the route, confirmed the requested root and matched every "
@@ -293,6 +313,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="append each finished target here and reuse it on a resumed run",
     )
+    parser.add_argument(
+        "--only",
+        type=Path,
+        help="restrict the batch to the canonical targets listed in this file",
+    )
     args = parser.parse_args(argv)
     report = run_batch(
         args.labelled,
@@ -301,6 +326,15 @@ def main(argv: list[str] | None = None) -> int:
         limit=args.limit,
         allow_unpinned=args.allow_unpinned,
         journal=args.journal,
+        only=(
+            frozenset(
+                line.strip()
+                for line in args.only.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
+            if args.only
+            else None
+        ),
     )
     body = canonical_bytes(report)
     if args.out:

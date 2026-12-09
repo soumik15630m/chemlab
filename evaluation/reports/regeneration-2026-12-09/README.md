@@ -116,22 +116,80 @@ The 11 distinct declined molecules fall into two kinds:
 
 - **Organometallic reagents**, where identity-v1's canonical spelling is not
   the corpus spelling: `C=C(C)[CH2][Mg][Br]`, `[Br][Mg][CH]1CCCC1`,
-  `[Br][Zn][CH]1CCCC1`, `C#[C][Mg][Cl]`, `N#Cc1cc(Br)cc[c]1[Zn][Br]`. The
-  `bare_organic_spelling` manifest mode addresses exactly this by dropping
-  brackets a species does not need while proving per substitution that the
-  string still parses to the same identity. It is not the mode used here, and
-  what it recovers on this set is not yet measured.
+  `[Br][Zn][CH]1CCCC1`, `C#[C][Mg][Cl]`, `N#Cc1cc(Br)cc[c]1[Zn][Br]`.
 - **Bulk inorganic reagents** absent from the stock snapshot: `[OH][Na]`,
   `[OH][K]`, `[K][Br]`. These are not intermediates anyone would synthesise.
-  They are declined only because they are not in PaRoutes n1, so the planner
-  asks for a synthesis of sodium hydroxide, and the branch dies. This is a
-  stock-coverage result, not a model limitation: a different inventory, which
-  the engine accepts, ends those branches at a terminal instead. Nothing in
-  the engine needs to change for it.
+  They are expanded at all only because they are not in PaRoutes n1, so the
+  planner asks for a synthesis of sodium hydroxide and the branch dies there.
 
 One declined entry, `NN(N)[N](N)[Hg]([NH2])[N]([Na])[O][Na]`, is a generator
 artifact rather than a reagent - it is not a sensible species - and a decline is
 the right outcome for it.
+
+The next section measures what the `bare_organic_spelling` mode does about
+these, which is not what the split above would suggest.
+
+## What the respelling mode recovers
+
+`bare_organic_spelling` drops brackets a species does not need, one atom at a
+time, keeping a substitution only when the whole string still parses back to
+the identical canonical form. It exists because a tokenizer trained on
+`C[Mg]Br` has no token for identity-v1's `[CH3][Mg][Br]`. The question is what
+it is worth, so the 11 targets that hit a decline were re-run under a second
+manifest identical to the first except for that one setting - same checkpoint
+hash, same tokenizer, same beam, same stock, same budgets, same forward
+checker, manifest ref `33d9744d1124f2a3`.
+
+At the vocabulary level it works completely. All 11 declined molecules become
+tokenizable, and every substitution preserves identity, including the two the
+organometallic/inorganic split above would not have predicted:
+`[OH][Na]` to `O[Na]` and `[K][Br]` to `[K]Br`.
+
+| On the 11 declined targets | `identity` | `bare_organic_spelling` |
+| --- | ---: | ---: |
+| targets regenerated | 8 | 8 |
+| declined expansions | 17 | 0 |
+| candidate routes | 36 | 33 |
+| routes the verifier reconstructed | 36 | 32 |
+| logical expansions spent | 381 | 436 |
+| `budget_exhausted` | 4 | 6 |
+
+So it removes every decline and recovers no target. Not one of the three
+unsolved targets solved, and the arm came back with four fewer verified routes
+for 55 more expansions. The reason is visible in the per-target records: a
+molecule that used to end a branch is now expandable, so the planner spends
+budget trying to synthesise it. `C=CCCC(O)CC(=C)C` is the clearest case - 5
+expansions and 5 routes under `identity`, 50 expansions and 4 routes under
+respelling.
+
+That inverts the reading of the declines. The vocabulary gap was never the
+binding constraint; the stock snapshot is. A decline ends a branch that could
+not have terminated anyway, because the molecule at the end of it is a reagent
+PaRoutes n1 does not stock. Spelling makes the engine ask for a synthesis of
+sodium hydroxide instead of refusing to discuss it, which is worse. The fix for
+that coverage is an inventory that contains bulk reagents, which the engine
+already accepts.
+
+### One route the verifier rejected, and why it was right to
+
+The respelled arm is also the first batch where a verifier rejection appeared
+on live planner output rather than on a fixture: 33 candidates, 32 verified.
+The rejected route is for `C#CC(O)c1cccnc1`, and its first step fails
+`binding:s0` with `Candidate product is not the effective inference input`.
+
+That step's product is `C#[C][Mg][Cl]` - the respelled molecule itself. The
+prediction record holds the effective input the model was given, `C#C[Mg]Cl`,
+and the route step names the canonical identity, so the binding check compares
+two different strings for one molecule and refuses to bind the step. The
+verifier is behaving exactly as its contract requires: it will not accept a
+step it cannot resolve to a prediction record.
+
+It does mean the mode is incomplete rather than merely opt-in. It was built so
+a declined molecule could be expanded as a precursor, and it holds for that;
+but when the respelled molecule is itself a step product, the step cannot be
+verified. Making the binding check compare identities rather than strings
+would resolve it, and that is a change to a mandatory verifier check, so it is
+not made here.
 
 ## What this number is not
 
@@ -161,3 +219,5 @@ why 2,405 of them sit beside 356 inferences.
 
 - `development-plan-batch.json` - the full report: the pins, the budget, the
   summary and one record per target, produced by `scripts/plan_batch.py`.
+- `development-plan-batch-respelled-declined.json` - the same, for the 11
+  declined targets under `bare_organic_spelling`.

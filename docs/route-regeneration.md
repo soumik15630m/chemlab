@@ -83,12 +83,25 @@ no route can reach a terminal through it, and `unsupported_expansions` plus
 A model that actually broke still stops the search with `execution_error`: the
 two are separate exception types precisely so they cannot be confused.
 
-The `bare_organic_spelling` preprocessing mode recovers most declines of this
-kind. It drops brackets a species does not need, one atom at a time, keeping a
+The `bare_organic_spelling` preprocessing mode removes declines of this kind.
+It drops brackets a species does not need, one atom at a time, keeping a
 substitution only when the whole string still parses back to the identical
 canonical form. It is a manifest option rather than the default, because the
 effective model input is an inference-affecting setting and changing it for an
 existing registration would make new runs incomparable with recorded ones.
+
+Measured, it buys less than it looks like it should. On the targets that hit a
+decline it removed every one of them and regenerated no additional target,
+while spending more budget and returning fewer verified routes: the molecules
+it un-declines are reagents the stock snapshot lacks, so the planner starts
+trying to synthesise them instead of ending the branch. It also has a known
+limit. A respelled molecule that is itself a step product fails the verifier's
+`binding` check, because that check compares the candidate product against the
+effective inference input and respelling makes those two different strings for
+one molecule. Use the mode to let such a molecule be reached as a precursor,
+not to build routes through its synthesis, and prefer a stock snapshot that
+contains the reagents. The numbers are in
+`evaluation/reports/regeneration-2026-12-09/`.
 
 ## Limitations to state with any number from this path
 
