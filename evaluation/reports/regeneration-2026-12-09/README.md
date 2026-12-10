@@ -26,7 +26,7 @@ rather than counted as a route built.
 | generator | RetroChimeraDeNovo, checkpoint `8f1e56f34e84af97`, tokenizer `96f751c4cafa8724` |
 | checker | ForwardChimeraDeNovo, checkpoint `bb6fe93587508e3b`, tokenizer `caa3ed8f24aacbba` |
 | budget | 10 predictions per expansion, forward k 10, 50 logical expansions, 5 routes requested, max depth 6, seed 0 |
-| superseded by | `configs/evaluation.json`, which now pins 10 routes and max depth 8 |
+| superseded by | `configs/evaluation.json`, which now pins 10 routes, max depth 8 and 100 logical expansions |
 | spelling | `identity`: the model is asked for the canonical identity-v1 string, unmodified |
 
 Both checkpoints ran on CPU in float32 at beam size 10 in a disposable

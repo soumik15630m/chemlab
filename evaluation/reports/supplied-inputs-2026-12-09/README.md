@@ -1,5 +1,10 @@
 # Five supplied targets and their proposed reactions
 
+> **The pins have moved twice since this run.** It used `route_limit` 5,
+> `max_depth` 6 and `logical_expansion_limit` 50; `configs/evaluation.json` now
+> pins 10, 8 and 100. "The pinned configuration" below means the pins as they
+> stood on 2026-12-09. `supplied-inputs-recheck-2026-12-10` is the re-run.
+
 Five target molecules were supplied with a proposed reaction for each. This
 records what the engine does with them. Nothing here was added to the stock, the
 corpus, the reaction library or any model: the inputs were run against the

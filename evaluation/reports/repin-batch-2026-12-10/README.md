@@ -1,5 +1,12 @@
 # The re-pinned batch: 499 targets at depth 8, 10 routes, 2026-12-10
 
+> **Superseded the same day.** `configs/evaluation.json` now pins
+> `logical_expansion_limit: 100`, where this run used 50. The partition was
+> re-run at the new budget in `budget-100-batch-2026-12-10`: 430 of 499 solved
+> against this report's 406, with 1,575 distinct plans against 1,428. Every
+> figure below remains a correct record of what the engine did at budget 50 and
+> must not be quoted beside one taken at 100.
+
 The pins changed in `d1297ec`: route limit 5 to 10, maximum depth 6 to 8. This
 is the full development partition run under them. 499 targets, 7 hours 25
 minutes, 406 solved.

@@ -1,5 +1,12 @@
 # The five supplied inputs, re-run: 2026-12-10
 
+> **The planner figures here are superseded.** This run used
+> `logical_expansion_limit: 50`, the pin at the time; `configs/evaluation.json`
+> now pins 100. The sweep at the end of this file is what the decision was
+> measured on, together with `budget-100-batch-2026-12-10`, which is where the
+> re-pin is recorded. The evidence-layer findings are unaffected: they do not
+> depend on the budget.
+
 A re-run of the five supplied targets and their six proposed reactions against
 the engine as it now stands, to answer one question: has anything improved since
 `supplied-inputs-2026-12-09`?
@@ -164,9 +171,13 @@ and nowhere else.
 Unchanged from `supplied-inputs-2026-12-09` except where noted: backward
 manifest `57d8e4af...`, forward manifest `d06ac211...`, stock
 `da881da1...` (13,432 entries), Lowe USPTO grants library, verification
-`verification-v1.4`. Budget now `{forward_k: 10,
+`verification-v1.4`. Budget `{forward_k: 10,
 logical_expansion_limit: 50, max_depth: 8, prediction_count: 10,
-route_limit: 10, seed: 0}` from `configs/evaluation.json`.
+route_limit: 10, seed: 0}`, which is what `configs/evaluation.json` pinned when
+this run was made. **It now pins `logical_expansion_limit: 100`**, on the
+decision recorded in `budget-100-batch-2026-12-10`, so every figure in this
+report describes the budget-50 instrument and must not be quoted beside one
+taken at 100.
 
 Chemistry engine: `valence-chem` at `fa7a14a`, ruleset `valence-ruleset-0.8.0`,
 boundary `valence-verdict-v1`, evidence policy
@@ -187,9 +198,10 @@ boundary `valence-verdict-v1`, evidence policy
 ## The expansion budget, measured
 
 The section above said the budget was the next parameter worth moving, so it
-was measured rather than argued about. **The pinned budget is not changed by
-this. `configs/evaluation.json` still reads `logical_expansion_limit: 50`;**
-the sweep overrides it in memory and leaves every other pin alone.
+was measured rather than argued about. **This sweep changed no pin:** it
+overrode the budget in memory and left every other pin alone. The pin did move
+later the same day, to 100, but on the 499-target evidence in
+`budget-100-batch-2026-12-10` and not on these five targets.
 
 Budgets 50, 100 and 200 over the same five inputs:
 
@@ -251,17 +263,18 @@ measurement; the decision is the owner's.
 
 ## Still open
 
-- **Whether to re-pin `logical_expansion_limit`.** Measured above: 100 solves
-  all five on route count, 200 adds nothing, and the gain converts to distinct
-  chemistry at 75% rather than the route limit's 22%. Five targets is not a
-  basis for a pin; the 499-target development partition is.
+- ~~**Whether to re-pin `logical_expansion_limit`.**~~ **Settled: the pin is
+  now 100.** Measured above: 100 solves all five on route count, 200 adds
+  nothing, and the gain converts to distinct chemistry at 75% rather than the
+  route limit's 22%. Five targets is not a basis for a pin; the 499-target
+  development partition is.
 
   **That run was done the same day: `budget-100-batch-2026-12-10`.** It confirms
   the direction and corrects the magnitude. 24 more targets solve with no
   regressions, 406 to 430, and 147 more distinct plans - but the conversion rate
   is **41%, not the 75% measured here**. Five targets could not represent a
   499-target tail, and the figure in the table above should be read as the small
-  sample it came from.
+  sample it came from. The owner moved the pin on that run, not on this one.
 - **Depth 8 is still binding for inputs 3 and 5**, and more expansion budget
   increases the depth refusals rather than removing them.
 - **56% of the published routes are reagent variants of a plan already listed**

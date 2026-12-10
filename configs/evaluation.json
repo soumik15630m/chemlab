@@ -4,7 +4,7 @@
   "stock_ref": "da881da157db588f50516eb986c678b592d584b59cf850838f50124c180633b8",
   "prediction_count": 10,
   "forward_k": 10,
-  "logical_expansion_limit": 50,
+  "logical_expansion_limit": 100,
   "route_limit": 10,
   "max_depth": 8,
   "actual_inference_limit": null,

@@ -6,10 +6,11 @@ basis for changing a frozen pin, so the same measurement was made on the whole
 development partition: 499 targets, budget 100, every other pin identical to
 the budget-50 batch in `repin-batch-2026-12-10`.
 
-**The pinned budget is unchanged.** `configs/evaluation.json` still reads
-`logical_expansion_limit: 50`. This run read `var/evaluation-budget100.json`, a
-copy with that one field changed. Moving the pin is a change to frozen
-evaluation methodology and is the owner's decision; this is the evidence for it.
+When this run was made the pin was still 50 and the run read
+`var/evaluation-budget100.json`, a copy with that one field changed. **On the
+owner's decision, taken on this evidence, `configs/evaluation.json` now pins
+`logical_expansion_limit: 100`.** What that invalidates is recorded at the end
+of this file.
 
 ## The short answer
 
@@ -128,6 +129,35 @@ It does not support:
   recorded figure taken at 50 - including `repin-batch-2026-12-10` and the
   five-input reports - describes a different instrument and must not be quoted
   beside new ones.
+
+## The pin moved, and what that invalidates
+
+`configs/evaluation.json` now reads `logical_expansion_limit: 100`. The
+README's rule for this file is that changing it invalidates comparison with
+every measurement taken under the previous values, and that what moved must be
+recorded. So:
+
+**Every solve rate, route count, expansion count, distinct-plan count and
+timing recorded at budget 50 describes a different instrument.** That includes
+`repin-batch-2026-12-10` (406 of 499, 3,826 routes, 1,428 plans), both
+five-input reports from 2026-12-10, and anything quoting them. Those numbers
+remain correct as records of what the engine did under the old pin. They must
+not be set beside a figure taken at 100, and a trend line drawn through both is
+not a trend.
+
+**What did not move:** the backward and forward manifests, the stock snapshot,
+the labelled set, `route_limit`, `max_depth`, `forward_k`, `prediction_count`,
+the seed, the verification policy and the identity policy. The budget is the
+only field that changed, which is what makes the 50-to-100 comparison in this
+report a measurement of the budget rather than of several things at once.
+
+**`configs/local.json` is unchanged at 30.** Its budget was never 50 and its
+`forward_k` is 5 rather than 10, so it is a development profile and not part of
+the frozen evaluation instrument. Nothing here says what it should be.
+
+**Still clipped at the new pin.** 89 of 499 targets exhaust 100 expansions, 66
+of them unsolved, and p95 of the solved targets sits exactly at the cap. The new
+pin is not a ceiling the search has stopped reaching; it is a looser one.
 
 ## Pins
 
