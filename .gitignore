@@ -20,6 +20,3 @@ htmlcov/
 *.log
 .env
 .env.*
-
-# Local agent and editor scratch; launch.json holds absolute machine paths.
-.claude/
