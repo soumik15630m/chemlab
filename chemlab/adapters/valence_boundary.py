@@ -83,7 +83,9 @@ def assess(
 
     Scope text travels with every entry. A refutation here is bounded by the
     scope Valence printed, and dropping that text would turn a scoped finding
-    into a claim of impossibility.
+    into a claim of impossibility. A measured false-refutation bound travels
+    with it where upstream attached one, for the same reason: it qualifies the
+    finding, and it is a property of the rule rather than of the chemistry.
     """
     verify_boundary()
     try:
@@ -100,7 +102,7 @@ def assess(
         name = REPORTED.get(verdict.rule)
         if name is None:
             continue
-        entry = {
+        entry: dict[str, Any] = {
             "status": _STATUS[verdict.kind],
             "reason": verdict.claim,
             "scope": verdict.scope,
@@ -109,6 +111,16 @@ def assess(
             "derivation": list(verdict.derivation),
             "observations": verdict.data,
         }
+        # Upstream attaches a measured false-refutation bound to a refutation
+        # from a rule it has promoted to mandatory, and nothing else. That
+        # measurement is what distinguishes a refutation worth acting on from an
+        # advisory one, so it travels with the finding rather than being left
+        # behind at the boundary. Renamed: `error` is already a check status
+        # here, and the two are unrelated. Absent when upstream measured
+        # nothing, so an advisory finding's shape does not change.
+        if verdict.error_rate is not None and verdict.reference_set is not None:
+            entry["false_refutation_bound"] = verdict.error_rate
+            entry["false_refutation_reference_set"] = verdict.reference_set
         # A rule may report more than once; keep the strongest finding and the
         # count, rather than letting a later pass hide an earlier failure.
         existing = checks.get(name)

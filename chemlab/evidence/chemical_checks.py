@@ -12,7 +12,7 @@ from chemlab.evidence.reaction_templates import ContextLibrary
 from chemlab.records import digest
 
 POLICY: dict[str, Any] = {
-    "version": "reaction-evidence-obligations-v3",
+    "version": "reaction-evidence-obligations-v4",
     "identity": "identity-v1",
     "atom_origin": "Heavy elements and explicitly labelled isotopes require a listed source",
     "stoichiometry": "Unknown; counts alone cannot reject when coefficients are absent",
@@ -41,6 +41,12 @@ POLICY: dict[str, Any] = {
     ),
     "elementary_mechanism": (
         "Encoded polar steps only; an unfound mechanism supports no conclusion"
+    ),
+    "false_refutation_bound": (
+        "Carried with an external refutation whose rule has a measured "
+        "false-refutation rate on a named reference set. A property of the rule "
+        "and never a probability about the chemistry; it is not an acceptance "
+        "input and no threshold is applied to it"
     ),
     "external_engine": valence_boundary.provenance(),
 }

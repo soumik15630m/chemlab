@@ -111,7 +111,7 @@ def test_impossible_claims_are_contradicted_with_a_named_cause(label):
 
 
 def test_the_policy_records_the_external_engine_and_its_new_obligations():
-    assert POLICY["version"] == "reaction-evidence-obligations-v3"
+    assert POLICY["version"] == "reaction-evidence-obligations-v4"
     assert POLICY["external_engine"]["boundary_version"] == "valence-verdict-v1"
     for key in (
         "structural_isolability",
@@ -238,3 +238,87 @@ def test_a_promoted_rule_upstream_changes_no_contradiction_here():
     for label, (claim, cause) in NEWLY_CONTRADICTED.items():
         result = assess_reaction(*claim)
         assert result["external_contradictions"] == [cause], label
+
+
+# --- the measured bound, carried with the finding ----------------------------
+
+
+@pytest.mark.parametrize("label", sorted(NEWLY_CONTRADICTED))
+def test_a_contradicting_finding_carries_the_bound_that_licensed_it(label):
+    """Both contradicting checks come from rules Valence has measured."""
+    (product, precursors), cause = NEWLY_CONTRADICTED[label]
+    entry = valence_boundary.assess(product, precursors)["checks"][cause]
+    assert entry["status"] == "fail", label
+    bound = entry["false_refutation_bound"]
+    assert 0.0 < bound <= 0.004, label
+    assert "lowe" in entry["false_refutation_reference_set"], label
+
+
+def test_the_bound_is_the_one_the_engine_measured_not_a_number_of_ours():
+    from valence.ruleset import RULES
+
+    entry = valence_boundary.assess("Fc1ccccc1", ("c1ccccc1",))["checks"]["element_sourcing"]
+    upstream = RULES.rule("L1.balance.deficit")
+    assert entry["false_refutation_bound"] == upstream.error_rate
+    assert entry["false_refutation_reference_set"] == upstream.reference_set
+
+
+@pytest.mark.parametrize("label", sorted(REAL))
+def test_a_finding_that_is_not_a_refutation_carries_no_bound(label):
+    """A false-refutation rate says nothing about a consistency or an observation."""
+    product, precursors = REAL[label]
+    for name, entry in valence_boundary.assess(product, precursors)["checks"].items():
+        if entry["valence_kind"] == "refutation":
+            continue
+        assert "false_refutation_bound" not in entry, (label, name)
+        assert "false_refutation_reference_set" not in entry, (label, name)
+
+
+def test_an_unmeasured_rules_finding_carries_no_bound():
+    """`mapped_product_provenance` can refute and has never been measured.
+
+    Its absence here is the point: the bound marks the measured rules out from
+    the rest, so carrying one unconditionally would destroy the distinction.
+    """
+    from valence.ruleset import RULES
+
+    assert RULES.rule("L1.provenance.atom_map").promotion == "advisory"
+    mapped = "[cH:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1>>[CH3:7][c:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"
+    result = valence_boundary.assess("Cc1ccccc1", ("c1ccccc1",), mapped_reaction=mapped)
+    entry = result["checks"]["mapped_product_provenance"]
+    assert "false_refutation_bound" not in entry
+
+
+def test_the_bound_changes_no_status_and_no_contradiction():
+    """It qualifies a finding. It does not decide one, and no threshold reads it."""
+    for (product, precursors), cause in NEWLY_CONTRADICTED.values():
+        result = assess_reaction(product, precursors)
+        assert result["external_contradictions"] == [cause]
+        assert result["evidence_outcome"] == "contradiction"
+    for product, precursors in REAL.values():
+        result = assess_reaction(product, precursors)
+        assert result["external_contradictions"] == []
+        assert result["evidence_outcome"] != "contradiction"
+
+
+def test_the_policy_says_what_the_bound_is_and_is_not():
+    """Recorded so a reader cannot take it for a feasibility probability."""
+    text = POLICY["false_refutation_bound"]
+    assert "never a probability about the chemistry" in text
+    assert "not an acceptance input" in text
+
+
+def test_the_bound_is_bound_into_the_policy_hash_through_the_engine_version():
+    """A promotion upstream moves the ruleset version, which is in the policy.
+
+    So a report carrying these bounds cannot be replayed under a policy that
+    did not have them.
+    """
+    from chemlab.records import digest
+
+    assert POLICY["external_engine"]["ruleset_version"] == "valence-ruleset-0.8.0"
+    older = dict(
+        POLICY,
+        external_engine=dict(POLICY["external_engine"], ruleset_version="valence-ruleset-0.7.0"),
+    )
+    assert digest(POLICY) != digest(older)

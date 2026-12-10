@@ -86,12 +86,28 @@ check in `chemlab/verification/verifier.py` and does not consult Valence's
 promotion state, so the re-pin is behaviour-preserving and a test asserts that
 the same findings contradict and nothing new does.
 
-A promoted rule's refutation now carries its measured false-refutation bound and
-names its reference set. The adapter does not yet carry those two fields into
-its check entries, so that measurement stops at the boundary. Doing it is a
-provenance improvement, not a gate change, but it alters the evidence record
-shape and so invalidates cached evidence - a separate decision, not part of the
-re-pin.
+A promoted rule's refutation carries its measured false-refutation bound and
+names its reference set, and the adapter now carries both into the check entry
+as `false_refutation_bound` and `false_refutation_reference_set`. Renamed on the
+way through because `error` is already a check status here and the two are
+unrelated. They appear only where upstream measured something, which is the
+point: their absence marks an advisory finding, so carrying one unconditionally
+would destroy the distinction it exists to draw.
+
+It qualifies a finding and decides nothing. No threshold reads it, no status
+depends on it, the same findings contradict, and `POLICY` records in words that
+it is a property of the rule and never a probability about the chemistry, so a
+later reader cannot mistake it for a feasibility number. Tests assert each of
+those, and that the carried number is the engine's rather than one of ours.
+
+`POLICY["version"]` moves to `reaction-evidence-obligations-v4`. No obligation
+changed - nothing new is required or accepted - but the policy's content did,
+and a version that stays put while content moves is a provenance defect. The
+replay gate compares `digest(POLICY)`, and that hash had already moved with the
+re-pin because `POLICY["external_engine"]` embeds the ruleset version: a stored
+chemical report from 0.7.0 already could not be replayed. So carrying the bound
+adds no invalidation beyond what the re-pin itself did. Recorded reports keep
+their own `policy_hash` and are left exactly as they were.
 
 Validation: `tests/test_valence_boundary.py` holds the translation, the
 contradiction set, the boundary refusal, the recorded outcome for reported
