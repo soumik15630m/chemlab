@@ -1,0 +1,71 @@
+{
+ "runs": [
+  {
+   "distinct_plans": 3,
+   "distinct_published": 10,
+   "distinct_tautomer_merged": 8,
+   "label": "supplied-1-repinned",
+   "one_step_routes": 2,
+   "published": 10,
+   "reagent_variants": 4,
+   "respellings": 2,
+   "run_id": "269bc6e7bf234a968b48d1123c6ef3c9"
+  },
+  {
+   "distinct_plans": 5,
+   "distinct_published": 10,
+   "distinct_tautomer_merged": 10,
+   "label": "supplied-2-repinned",
+   "one_step_routes": 0,
+   "published": 10,
+   "reagent_variants": 5,
+   "respellings": 0,
+   "run_id": "7f7436c42436444aac2e73119071749c"
+  },
+  {
+   "distinct_plans": 3,
+   "distinct_published": 8,
+   "distinct_tautomer_merged": 8,
+   "label": "supplied-3-repinned",
+   "one_step_routes": 0,
+   "published": 8,
+   "reagent_variants": 5,
+   "respellings": 0,
+   "run_id": "f160736d42dc4f6d98389a8301241810"
+  },
+  {
+   "distinct_plans": 3,
+   "distinct_published": 10,
+   "distinct_tautomer_merged": 10,
+   "label": "supplied-4-repinned",
+   "one_step_routes": 0,
+   "published": 10,
+   "reagent_variants": 7,
+   "respellings": 0,
+   "run_id": "a43be1ef47bb4fc18fd6813cd3d7c4b4"
+  },
+  {
+   "distinct_plans": 2,
+   "distinct_published": 8,
+   "distinct_tautomer_merged": 8,
+   "label": "supplied-5-repinned",
+   "one_step_routes": 0,
+   "published": 8,
+   "reagent_variants": 6,
+   "respellings": 0,
+   "run_id": "f51b50a80c4a467d89ee8d22a6e8e44b"
+  }
+ ],
+ "summary": {
+  "distinct_plans": 16,
+  "one_step_routes": 2,
+  "published_routes": 46,
+  "reagent_variant_share": 0.587,
+  "reagent_variants": 27,
+  "respelling_share": 0.0435,
+  "respellings": 2,
+  "runs": 5,
+  "runs_with_respellings": 1,
+  "uncanonicalized_molecules": []
+ }
+}

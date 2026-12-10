@@ -1,0 +1,513 @@
+{
+ "inputs": [
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": 1,
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 8,
+   "rules_evaluated": 12
+  },
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": 2,
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 9,
+   "rules_evaluated": 12
+  },
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": 3,
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 8,
+   "rules_evaluated": 12
+  },
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": 4,
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 9,
+   "rules_evaluated": 12
+  },
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": "4b",
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 8,
+   "rules_evaluated": 12
+  },
+  {
+   "atom_origin_short": [],
+   "chemical_feasibility": "unresolved",
+   "contradictions": [],
+   "engine_outcome": "consistent",
+   "engine_status": "observed",
+   "evidence_outcome": "unresolved",
+   "external_contradictions": [],
+   "input_id": 5,
+   "layers_run": [
+    "L1",
+    "L2",
+    "L3",
+    "L5"
+   ],
+   "mapping_status": "unknown",
+   "reported_checks": {
+    "carbon_redox": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.redox.electrons",
+     "set_named": false,
+     "status": "observed"
+    },
+    "element_sourcing": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L1.balance.deficit",
+     "set_named": false,
+     "status": "pass"
+    },
+    "elementary_mechanism": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L3.mechanism.elementary_path",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "formal_charge": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.charge.net",
+     "set_named": false,
+     "status": "observed"
+    },
+    "mapped_product_provenance": {
+     "bound": null,
+     "kind": "unknown",
+     "rule": "L1.provenance.atom_map",
+     "set_named": false,
+     "status": "unknown"
+    },
+    "precursor_roles": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L2.role.contribution",
+     "set_named": false,
+     "status": "observed"
+    },
+    "skeleton_provenance": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.provenance.skeleton",
+     "set_named": false,
+     "status": "observed"
+    },
+    "stoichiometric_closure": {
+     "bound": null,
+     "kind": "estimate",
+     "rule": "L1.balance.closure",
+     "set_named": false,
+     "status": "observed"
+    },
+    "structural_isolability": {
+     "bound": null,
+     "kind": "consistency",
+     "rule": "L2.structure.isolable",
+     "set_named": false,
+     "status": "pass"
+    }
+   },
+   "rules_applicable": 8,
+   "rules_evaluated": 12
+  }
+ ],
+ "mandatory_rules": [],
+ "policy_hash": "1110de839fad5d2207c1892da1d3d21629735cac1be8d3120e2366e517c590d7",
+ "policy_version": "reaction-evidence-obligations-v4",
+ "valence_boundary": "valence-verdict-v1",
+ "valence_ruleset": "valence-ruleset-0.3.0"
+}
