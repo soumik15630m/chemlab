@@ -27,8 +27,8 @@ annotation match, mypy reports the ignore as unused and it can go.
 ## valence-chem - external chemistry engine, consumed through one boundary
 
 Valence is a separate project, not published to an index. The required revision
-is commit `3e5e52a` on its `main` branch, ruleset
-`valence-ruleset-0.7.0`, boundary `valence-verdict-v1`. `valence-chem`
+is commit `fa7a14a` on its `main` branch, ruleset
+`valence-ruleset-0.8.0`, boundary `valence-verdict-v1`. `valence-chem`
 is declared as a dependency because `chemlab.evidence.chemical_checks` imports
 it unconditionally; the revision is recorded here rather than as a resolvable
 pin because there is no index entry to pin against.
@@ -42,9 +42,11 @@ Adaptation:
   binary. ChemLab does not install xtb and does not want it: L4 is in Valence's
   `OPTIONAL_LAYERS`, so it runs only for a caller that names the layer, and
   `valence_boundary.assess` names none. Verified at this boundary rather than
-  assumed - the returned payload carries no L4 verdict, no mention of xtb, and
-  the call still takes about 17 ms. If a future ChemLab feature wants a
-  reaction energy, it must ask for the layer and budget seconds per species.
+  assumed, and now asserted by a test - the returned payload carries no L4
+  verdict, no mention of xtb, and the call still takes about 17 ms. If a future
+  ChemLab feature wants a reaction energy, it must ask for the layer and budget
+  seconds per species. 0.8.0 also fixed an upstream entry point that was running
+  L4 unasked; that one was `assess_mixture`, which ChemLab does not call.
 - The adapter pins the interpreted ruleset major version and refuses to
   interpret a verdict from outside it, because an added refuting rule upstream
   can turn a previously consistent claim into a refuted one.
@@ -54,9 +56,47 @@ Adaptation:
 - A crash inside the engine becomes an `error` status and can never become
   positive evidence.
 
+Two notes on the 0.7.0 to 0.8.0 move, because one is a defect we consumed and
+the other is a capability we are not yet using.
+
+**An upstream defect reached our recorded provenance.** For four Valence commits
+`assess_reaction` ran a mixture rule by the reaction convention; the TypeError
+was recorded as an `error` verdict and `error` outranks `consistent`, so every
+clean reaction came back `outcome: "error"`. Measured here against the pre-fix
+revision, all nine reported reactions in the boundary fixtures recorded `error`;
+all nine now record `consistent`.
+
+It never reached a decision on this side, and that is checked rather than
+assumed: `L3.mixture.reactive_pair` is not in `REPORTED`, so it produced no
+ChemLab check; `assess` sets its own status from whether the call raised, not
+from the engine's outcome; `contradictions` reads only `CONTRADICTING` check
+names; and no module reads the recorded `outcome`. The existing
+reported-chemistry tests passed throughout, which is consistent with that. So
+no evidence outcome, contradiction or verification disposition was affected -
+but any bundle recorded between the mixture entry point landing and this re-pin
+carries a wrong `outcome` string in its `external_engine` provenance, and
+nothing on this side noticed for four commits. `tests/test_valence_boundary.py`
+now asserts the recorded outcome for reported chemistry, which is the assertion
+whose absence allowed it.
+
+**Two refuting rules are now `mandatory` upstream.** `L1.balance.deficit` and
+`L2.structure.isolable`, promoted on 5,000 reported reactions. This is
+deliberately inert here: ChemLab's verifier has its own notion of a mandatory
+check in `chemlab/verification/verifier.py` and does not consult Valence's
+promotion state, so the re-pin is behaviour-preserving and a test asserts that
+the same findings contradict and nothing new does.
+
+A promoted rule's refutation now carries its measured false-refutation bound and
+names its reference set. The adapter does not yet carry those two fields into
+its check entries, so that measurement stops at the boundary. Doing it is a
+provenance improvement, not a gate change, but it alters the evidence record
+shape and so invalidates cached evidence - a separate decision, not part of the
+re-pin.
+
 Validation: `tests/test_valence_boundary.py` holds the translation, the
-contradiction set, the boundary refusal and the policy contents against the
-installed revision.
+contradiction set, the boundary refusal, the recorded outcome for reported
+chemistry, the exclusion of the optional physical layer and the policy contents
+against the installed revision.
 
 ## Syntheseus 0.9.0 - deterministic occurrence-tree integration
 

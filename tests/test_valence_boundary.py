@@ -176,3 +176,65 @@ def test_an_entirely_unsourced_skeleton_is_reported_but_never_contradicts():
     assert "skeleton_provenance" not in valence_boundary.CONTRADICTING
     assert "precursor_roles" not in valence_boundary.CONTRADICTING
     assert "skeleton_provenance" not in result["external_contradictions"]
+
+
+@pytest.mark.parametrize("label", sorted(REAL))
+def test_the_recorded_engine_outcome_for_reported_chemistry_is_consistent(label):
+    """The assertion whose absence let an upstream defect through.
+
+    For four Valence commits `assess_reaction` ran a mixture rule by the
+    reaction convention; the resulting TypeError was recorded as an `error`
+    verdict and `error` outranks `consistent`, so every clean reaction came back
+    `error`. It never reached a ChemLab gate - the rule is not in `REPORTED`,
+    the adapter's own status does not depend on the engine outcome, and nothing
+    here reads the recorded one - so no evidence outcome or disposition was
+    wrong. But it was recorded in provenance, and nothing on this side noticed.
+    """
+    product, precursors = REAL[label]
+    result = valence_boundary.assess(product, precursors)
+    assert result["status"] == "observed", label
+    assert result["outcome"] == "consistent", label
+    errored = {name for name, e in result["checks"].items() if e["status"] == "error"}
+    assert errored == set(), label
+
+
+def test_no_translated_check_reports_a_rule_this_adapter_cannot_call():
+    """Every reported rule must take the reaction convention the adapter uses."""
+    import valence
+    from valence.ruleset import RULES
+
+    assert valence.RULESET_VERSION.startswith("valence-ruleset-0.")
+    for rule_id in valence_boundary.REPORTED:
+        assert RULES.rule(rule_id).subject in ("reaction", "species"), rule_id
+
+
+def test_the_optional_physical_layer_stays_out_of_this_boundary():
+    """Recorded in docs/dependency-adaptations.md; asserted rather than trusted.
+
+    ChemLab does not install xtb and does not want it. L4 is optional upstream
+    and `valence_boundary.assess` names no layer.
+    """
+    import json
+
+    result = valence_boundary.assess("CCOC(C)=O", ("CCO", "CC(=O)O"))
+    assert "L4" not in result["coverage"]["layers_run"]
+    assert "xtb" not in json.dumps(result).lower()
+
+
+def test_a_promoted_rule_upstream_changes_no_contradiction_here():
+    """Valence promoted two refuting rules to mandatory on 2026-12-10.
+
+    `mandatory` means a consumer may treat the refutation as decisive. ChemLab's
+    verification has its own separate notion of a mandatory check and does not
+    consult this one, so the re-pin must be behaviour-preserving: the same
+    findings contradict, and nothing new does.
+    """
+    from valence.ruleset import RULES
+
+    promoted = {r.id for r in RULES.ordered() if r.promotion == "mandatory"}
+    assert promoted == {"L1.balance.deficit", "L2.structure.isolable"}
+    assert {valence_boundary.REPORTED[r] for r in promoted} == valence_boundary.CONTRADICTING
+
+    for label, (claim, cause) in NEWLY_CONTRADICTED.items():
+        result = assess_reaction(*claim)
+        assert result["external_contradictions"] == [cause], label
