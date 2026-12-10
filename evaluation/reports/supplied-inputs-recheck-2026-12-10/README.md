@@ -179,15 +179,86 @@ boundary `valence-verdict-v1`, evidence policy
   measurement for the re-pinned run and for the baseline bundles
 - `assessment-now.json`, `assessment-then.json`, `assessment-0.7.0.json` - the
   six proposed reactions under ruleset 0.8.0, 0.3.0 and the defective 0.7.0
-- Bundles remain in `var/plan-store/bundles/`, run IDs in `plans.json`
+- `budget-sweep.json` - the five inputs at expansion budgets 100 and 200
+- `budget-sweep-redundancy.json` - distinctness of the budget-100 bundles
+- Bundles remain in `var/plan-store/bundles/`, run IDs in `plans.json` and
+  `budget-sweep.json`
+
+## The expansion budget, measured
+
+The section above said the budget was the next parameter worth moving, so it
+was measured rather than argued about. **The pinned budget is not changed by
+this. `configs/evaluation.json` still reads `logical_expansion_limit: 50`;**
+the sweep overrides it in memory and leaves every other pin alone.
+
+Budgets 50, 100 and 200 over the same five inputs:
+
+| Input | verified routes | expansions used | termination at 50 -> 100 |
+| --- | ---: | ---: | --- |
+| 1 | 10, 10, 10 | 4, 4, 4 | route count, unchanged |
+| 2 | 10, 10, 10 | 12, 12, 12 | route count, unchanged |
+| 3 | 8, **10**, 10 | 50, **97**, 97 | budget exhausted -> route count |
+| 4 | 10, 10, 10 | 6, 6, 6 | route count, unchanged |
+| 5 | 8, **10**, 10 | 50, **60**, 60 | budget exhausted -> route count |
+
+Inputs 1, 2 and 4 are untouched to the expansion, which is the control: they
+stop on the route limit long before the budget binds, so a budget change cannot
+reach them and does not.
+
+**200 adds nothing over 100.** Every search-outcome field is identical: routes,
+candidates, expansions, termination and depth-limited counts. The two runs do
+differ in `cache_hits` and `forward_inferences` - the 200 run reports 0 forward
+inferences for inputs 3 and 5 because it ran second and read the 100 run's
+cached predictions. That is a warm-cache artifact of the sweep, not an effect of
+the budget, and it means the 200 run is not an independent measurement of
+inference cost.
+
+### The extra budget converts to chemistry, which the extra route slots did not
+
+| | published | distinct plans | share |
+| --- | ---: | ---: | ---: |
+| budget 50 | 46 | 16 | 34.8% |
+| budget 100 | 50 | **19** | **38.0%** |
+
+Four extra published routes carry three new distinct plans: input 3 gains 2
+routes and 2 plans, input 5 gains 2 routes and 1 plan. Set beside the route-limit
+change measured above, the contrast is the finding:
+
+| change | extra published routes | extra distinct plans | conversion |
+| --- | ---: | ---: | ---: |
+| `route_limit` 5 -> 10 | 18 | 4 | 22% |
+| `logical_expansion_limit` 50 -> 100 | 4 | 3 | **75%** |
+
+The distinct-plan share *rises* with budget and *falls* with route limit. More
+slots mostly get filled with reagent variants of plans already listed; more
+budget lets the search reach disconnections it never got to. On this evidence
+the expansion budget is the parameter that buys chemistry and the route limit is
+the one that buys rows.
+
+### Two reasons this is not yet a case for re-pinning
+
+- **The requirement maxes at 97 on five targets.** A pin of 100 clears input 3
+  by three expansions. That is thin margin from a sample of five, and the
+  499-target batch had 134 of 499 runs end on budget exhaustion, so the
+  distribution out there is wider than anything measured here.
+- **Depth 8 is still binding, and more budget makes it bind harder.** Input 3's
+  depth-limited expansions rise 152 -> 374 and input 5's 116 -> 258. The extra
+  budget is partly being spent hitting the depth cap. Whatever is decided about
+  the budget, depth is not finished as a constraint.
+
+A budget change is frozen evaluation methodology. This section is the
+measurement; the decision is the owner's.
 
 ## Still open
 
-- **Depth 8 is still binding for inputs 3 and 5**, and the 50-expansion budget
-  now binds for both. The next parameter worth moving is the expansion budget,
-  not the depth cap - raising depth without raising expansions is a
-  reallocation, which the 499-target batch already demonstrated with a
-  regression.
-- **59% of the published routes are reagent variants of a plan already listed.**
-  Narrowing that means changing deduplication or ranking, which is frozen
-  methodology and not a change to make without a decision.
+- **Whether to re-pin `logical_expansion_limit`.** Measured above: 100 solves
+  all five on route count, 200 adds nothing, and the gain converts to distinct
+  chemistry at 75% rather than the route limit's 22%. Five targets is not a
+  basis for a pin; the 499-target development partition is, and that run would
+  need repeating at the new budget.
+- **Depth 8 is still binding for inputs 3 and 5**, and more expansion budget
+  increases the depth refusals rather than removing them.
+- **56% of the published routes are reagent variants of a plan already listed**
+  at budget 100, down from 59% at 50. Narrowing that means changing
+  deduplication or ranking, which is frozen methodology and not a change to
+  make without a decision.
