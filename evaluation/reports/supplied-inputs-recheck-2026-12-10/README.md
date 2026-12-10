@@ -254,8 +254,14 @@ measurement; the decision is the owner's.
 - **Whether to re-pin `logical_expansion_limit`.** Measured above: 100 solves
   all five on route count, 200 adds nothing, and the gain converts to distinct
   chemistry at 75% rather than the route limit's 22%. Five targets is not a
-  basis for a pin; the 499-target development partition is, and that run would
-  need repeating at the new budget.
+  basis for a pin; the 499-target development partition is.
+
+  **That run was done the same day: `budget-100-batch-2026-12-10`.** It confirms
+  the direction and corrects the magnitude. 24 more targets solve with no
+  regressions, 406 to 430, and 147 more distinct plans - but the conversion rate
+  is **41%, not the 75% measured here**. Five targets could not represent a
+  499-target tail, and the figure in the table above should be read as the small
+  sample it came from.
 - **Depth 8 is still binding for inputs 3 and 5**, and more expansion budget
   increases the depth refusals rather than removing them.
 - **56% of the published routes are reagent variants of a plan already listed**
