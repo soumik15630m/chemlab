@@ -8,7 +8,7 @@ import json
 import os
 import sqlite3
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from copy import copy
 from pathlib import Path
 from typing import Any
@@ -116,8 +116,8 @@ def build_context_library(
     database = output / "contexts.sqlite3"
     counts: Counter = Counter()
     with (
-        sqlite3.connect(immutable_database_uri(library.database), uri=True) as source_db,
-        sqlite3.connect(database) as conn,
+        closing(sqlite3.connect(immutable_database_uri(library.database), uri=True)) as source_db,
+        closing(sqlite3.connect(database)) as conn,
         ProcessPool(max_workers=workers) as pool,
     ):
         conn.executescript("""
@@ -194,6 +194,9 @@ def build_context_library(
         counts["distinct_templates"] = conn.execute(
             "SELECT count(DISTINCT template_key) FROM contexts"
         ).fetchone()[0]
+        # The index is part of the bytes the manifest hashes below, so it is
+        # committed here rather than left to the connection's teardown.
+        conn.commit()
     if file_digest(library.database) != library.manifest["database_sha256"]:
         raise IntegrityError("Source index changed during context derivation")
     manifest = {

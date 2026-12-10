@@ -1,0 +1,16 @@
+{
+  "backward_manifest": "57d8e4affd2c0e49e329b5cb6869836ca8c4ecf12aa5694aafd913de52852eaf",
+  "forward_manifest": "d06ac2112d3b76473207824ecc8317b021028be99bd7b6447c1d643e762a2e53",
+  "stock_ref": "da881da157db588f50516eb986c678b592d584b59cf850838f50124c180633b8",
+  "prediction_count": 10,
+  "forward_k": 10,
+  "logical_expansion_limit": 100,
+  "route_limit": 10,
+  "max_depth": 8,
+  "actual_inference_limit": null,
+  "time_limit_seconds": null,
+  "mapping_profile": "auxiliary",
+  "forward_profile": "auxiliary",
+  "full_diagnostics": false,
+  "seed": 0
+}

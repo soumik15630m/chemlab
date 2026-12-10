@@ -6,6 +6,8 @@ import os
 import re
 import sqlite3
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -38,10 +40,19 @@ class Store:
                     config_ref TEXT NOT NULL, bundle TEXT, error TEXT);
             """)
 
-    def connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        # A sqlite3.Connection used as a context manager ends the transaction but
+        # leaves the handle open, and an open WAL handle holds index.sqlite3 until
+        # the collector happens to run. The store is published by renaming and
+        # copying its directory, so the handle must be gone when the call returns.
         conn = sqlite3.connect(self.db, timeout=30)
-        conn.execute("PRAGMA foreign_keys=ON")
-        return conn
+        try:
+            conn.execute("PRAGMA foreign_keys=ON")
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def put(self, kind: str, payload: Any, *, adapter_prediction: bool = False) -> str:
         if isinstance(payload, BaseModel):

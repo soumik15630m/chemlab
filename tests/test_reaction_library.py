@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -38,6 +39,15 @@ def library(tmp_path, rows):
     root = tmp_path / "library"
     manifest = build_library([spec], root)
     return root, manifest, ReactionLibrary(root, file_digest(root / "manifest.json"))
+
+
+def republish(root, manifest):
+    """Re-seal a deliberately altered library so the loader's own gates still pass."""
+    manifest["database_sha256"] = file_digest(root / "reactions.sqlite3")
+    (root / "manifest.json").write_bytes(canonical_bytes(manifest))
+    expected = file_digest(root / "manifest.json")
+    (root / "complete.json").write_bytes(canonical_bytes({"manifest_sha256": expected}))
+    return ReactionLibrary(root, expected)
 
 
 def test_lookup_exact_identity_occurrences_and_duplicate_provenance(tmp_path):
@@ -147,12 +157,29 @@ def test_source_mapping_errors_are_visible_without_fabricating_chemical_rejectio
 
 
 def test_hash_collisions_do_not_merge_reaction_counts_or_lookup(tmp_path, monkeypatch):
-    monkeypatch.setattr("chemlab.evidence.reaction_library.digest", lambda value: "0" * 64)
-    _, manifest, index = library(tmp_path, [OXIDATION, b"C>>CC\tUS-fixture\t1\t2000\n"])
+    collision = "0" * 64
+    root, manifest, _ = library(tmp_path, [OXIDATION, b"C>>CC\tUS-fixture\t1\t2000\n"])
     assert manifest["counts"]["unique_reactions"] == 2
+    # The collision is forced into the stored rows, not into the parser:
+    # build_library parses in a worker process, so a digest patched in this
+    # process never reaches the key the worker writes. Both rows are rewritten to
+    # one index hash, leaving two distinct full identities behind it.
+    with closing(sqlite3.connect(root / "reactions.sqlite3")) as conn:
+        for rowid, payload in conn.execute(
+            "SELECT rowid,payload FROM records WHERE error IS NULL"
+        ).fetchall():
+            record = {**json.loads(payload), "key": collision}
+            conn.execute(
+                "UPDATE records SET reaction_key=?,payload=? WHERE rowid=?",
+                (collision, canonical_bytes(record).decode("ascii"), rowid),
+            )
+        conn.commit()
+    monkeypatch.setattr("chemlab.evidence.reaction_library.digest", lambda value: collision)
+    index = republish(root, manifest)
     result = index.lookup("CC=O", ("CCO",))
     assert result["total_matches"] == 1
     assert result["matches"][0]["record"]["product"] == "CC=O"
+    assert index.lookup("CC", ("C",))["total_matches"] == 1
 
 
 def test_batch_index_keeps_full_identities_and_refuses_hash_aliasing(monkeypatch):
@@ -226,12 +253,8 @@ def test_loader_checks_declared_identity_and_evidence_partition_independently(tm
 
 def test_query_does_not_accept_a_reaction_attributed_to_an_undeclared_source(tmp_path):
     root, manifest, _ = library(tmp_path, [OXIDATION])
-    with sqlite3.connect(root / "reactions.sqlite3") as conn:
+    with closing(sqlite3.connect(root / "reactions.sqlite3")) as conn:
         conn.execute("UPDATE records SET source='undeclared-source'")
-    manifest["database_sha256"] = file_digest(root / "reactions.sqlite3")
-    (root / "manifest.json").write_bytes(canonical_bytes(manifest))
-    expected = file_digest(root / "manifest.json")
-    (root / "complete.json").write_bytes(canonical_bytes({"manifest_sha256": expected}))
-    index = ReactionLibrary(root, expected)
+        conn.commit()
     with pytest.raises(IntegrityError, match="no declared source"):
-        index.lookup("CC=O", ("CCO",))
+        republish(root, manifest).lookup("CC=O", ("CCO",))

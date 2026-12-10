@@ -5,7 +5,7 @@ import zipfile
 import pytest
 
 from chemlab.application import Application
-from chemlab.distribution import export_runtime, restore_runtime
+from chemlab.distribution import export_runtime, restore_runtime, unsafe_archive_name
 from chemlab.store import IntegrityError
 from scripts.fetch_pretrained import require_materialized
 
@@ -85,7 +85,25 @@ def test_existing_snapshot_and_runtime_are_never_overwritten(lab, tmp_path):
     assert marker.read_bytes() == b"existing work"
 
 
-@pytest.mark.parametrize("name", ["../escaped.txt", "/tmp/escaped.txt", "C:/escaped.txt", "a\\b"])
+# The backslash case is checked here rather than end to end: zipfile rewrites
+# os.sep inside member names on both write and read, so on Windows no archive can
+# present that name to restore_runtime at all.
+@pytest.mark.parametrize(
+    "name",
+    ["../escaped.txt", "/tmp/escaped.txt", "C:/escaped.txt", "a\\b", "x/../../y", "./x", "a//b"],
+)
+def test_escaping_archive_member_names_are_refused(name):
+    assert unsafe_archive_name(name)
+
+
+@pytest.mark.parametrize(
+    "name", ["index.sqlite3", "objects/" + "a" * 64 + ".json", "bundles/run-1/report.json"]
+)
+def test_ordinary_archive_member_names_are_accepted(name):
+    assert not unsafe_archive_name(name)
+
+
+@pytest.mark.parametrize("name", ["../escaped.txt", "/tmp/escaped.txt", "C:/escaped.txt"])
 def test_archive_paths_cannot_escape_staging(tmp_path, name):
     archive = tmp_path / "unsafe.zip"
     manifest = {"schema_version": 1, "files": {name: {"sha256": "unused", "size": 4}}}

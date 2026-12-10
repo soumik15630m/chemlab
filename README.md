@@ -216,6 +216,37 @@ verification results or certify a reaction. See
 [reaction verification development](docs/reaction-verification-development.md)
 for the user-labelled challenge cases, step analysis and current limitations.
 
+## Regenerate a route for a molecule
+
+Give the engine a molecule and it searches backwards to the pinned stock
+snapshot, then the verifier rebuilds every route it returns from the exported
+record: it confirms the root is the molecule you asked for, walks each branch
+for completeness and molecular ancestor recurrence, and matches every terminal
+against the stock. A route counts as regenerated only with
+`structural_status == "verified"`. A planner flag is never accepted as proof.
+
+```sh
+python -m chemlab --store var/plan-store run "C#CC(O)c1cccnc1" --config var/plan-config.json
+```
+
+`scripts/plan_batch.py` runs a target list through the same path with one
+application open across it, journals each finished target, and reports the
+solve rate beside the reasons the rest did not solve - a budget that ran out, a
+molecule the checkpoint declines, a crash. Those are different statements and
+the report keeps them apart: a missing route is never read as absent chemistry.
+See [route regeneration](docs/route-regeneration.md) for registration, the
+declined-input contract and the limitations that belong with any number from
+this path.
+
+On the pinned labelled set it regenerated 98 of 120 targets - 481
+verifier-reconstructed routes, no failed runs - and every one of the 22 that
+did not come back had exhausted its expansion budget with no candidate route
+rather than failing a check. Both checkpoints are trained on Pistachio with
+unaudited overlap against that set, so this is a capability measurement and not
+a generalisation claim; the
+[regeneration report](evaluation/reports/regeneration-2026-12-09/README.md)
+states what the number is and is not.
+
 ## Check reactions and complete routes
 
 Use **Check a reaction** with reaction SMILES in `reactants>>product` form,
@@ -234,6 +265,14 @@ downloads and can be replayed without fresh neural inference. See
 The frozen held-out evaluation also found context support on 15 of 92
 expert-implausible proposals. This layer is evidence checking, and the chemical
 validity problem remains open; the recorded limitations are part of its output.
+
+That same library can also supply search candidates instead of only confirming
+them. With a `precedent_policy` set, each molecule is resolved against the stock,
+then against recorded preparations, and only then by the model; a reported step is
+bound to its preserved source row and the verifier re-reads that row. Reported
+provenance does not make a route experimentally confirmed, and the policy is off
+by default. See
+[reported-precedent expansion](docs/reported-precedent-expansion.md).
 
 ## CLI
 
@@ -267,6 +306,10 @@ commands from the checkout and use the matching state directory.
 `configs/local.json` is a development run configuration. It is not a frozen
 scientific benchmark. Change it deliberately before freezing a final experiment.
 Its route threshold counts distinct candidate route identities before verification.
+
+`configs/evaluation.json` is the frozen evaluation configuration, pinned by
+content address rather than alias. Changing it invalidates comparison with every
+measurement taken under the previous values; record what moved and why.
 
 ## Custom generators
 

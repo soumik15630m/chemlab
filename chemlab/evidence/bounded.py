@@ -18,7 +18,14 @@ def dependency_session():
     if _pool.get() is not None:
         yield
         return
-    with ProcessPool(max_workers=1, context=multiprocessing.get_context("spawn")) as pool:
+    # Spawn is required: a forked worker would inherit RDKit and torch state.
+    # pebble 5.2.3 accepts any multiprocessing context through a structural
+    # Protocol whose docstring names SpawnContext, but on Windows typeshed
+    # types SpawnContext.Pipe as returning PipeConnection rather than
+    # Connection, so the Protocol does not match there. The runtime contract is
+    # checked in tests/test_bounded_dependencies.py.
+    context = multiprocessing.get_context("spawn")
+    with ProcessPool(max_workers=1, context=context) as pool:  # type: ignore[arg-type]
         token = _pool.set(pool)
         try:
             yield

@@ -8,7 +8,7 @@ from typing import Any, Literal
 from chemlab.adapters.sdk import content_hash
 from chemlab.application import Application
 from chemlab.evaluation.datasets import audit, export_training, read_examples
-from chemlab.evidence.checks import import_stock
+from chemlab.evidence.checks import import_stock, load_stock
 from chemlab.records import Corpus, ModelManifest, RunConfig, canonical_bytes
 from chemlab.registry import Registry, load_manifest, parity
 from chemlab.reporting.bundles import read_bundle
@@ -85,6 +85,13 @@ def main(argv: list[str] | None = None) -> int:
     chemical = commands.add_parser("check-reaction")
     chemical.add_argument("reaction_smiles")
     chemical.add_argument("--knowledge")
+    routes = commands.add_parser("reported-routes")
+    routes.add_argument("target")
+    routes.add_argument("--knowledge", required=True)
+    routes.add_argument("--stock", required=True)
+    routes.add_argument("--max-depth", type=int, default=4)
+    routes.add_argument("--max-routes", type=int, default=10)
+    routes.add_argument("--max-expansions", type=int, default=200)
     chemical_replay = commands.add_parser("replay-chemical-check")
     chemical_replay.add_argument("job_id")
     register = commands.add_parser("register-model")
@@ -144,6 +151,22 @@ def main(argv: list[str] | None = None) -> int:
         job_id = service.prepare([parse_reaction(args.reaction_smiles)], ref)
         service.execute(job_id)
         result = service.job(job_id)
+    elif args.command == "reported-routes":
+        from chemlab.evidence.chemical_service import open_source_library
+        from chemlab.evidence.reaction_routes import RouteBudget, reported_routes
+
+        library = open_source_library(store, registry.resolve(args.knowledge, "reaction_knowledge"))
+        snapshot = load_stock(store, registry.resolve(args.stock, "stock"))
+        result = reported_routes(
+            library,
+            args.target,
+            frozenset(snapshot.identities),
+            budget=RouteBudget(
+                max_depth=args.max_depth,
+                max_routes=args.max_routes,
+                max_expansions=args.max_expansions,
+            ),
+        )
     elif args.command == "replay-chemical-check":
         from chemlab.evidence.chemical_service import ChemicalService
 
@@ -181,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
             ("forward_manifest", "model_manifest"),
             ("stock_ref", "stock"),
             ("corpus_ref", "corpus"),
+            ("knowledge_ref", "reaction_knowledge"),
         ]:
             if data.get(field):
                 data[field] = registry.resolve(data[field], kind)

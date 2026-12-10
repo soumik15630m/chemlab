@@ -146,18 +146,23 @@ def test_cli_context_evidence_replays_saved_maps_and_returns_nonzero_for_changed
     import sys
 
     from chemlab.evidence.chemical_service import KnowledgeConfig, register_knowledge
+    from chemlab.records import digest
     from chemlab.store import Store
 
     source, contexts = libraries
+    provider = {"provider": "software-contract-fixture"}
     manifest = tmp_path / "fixture-mapper.json"
-    manifest.write_text('{"provider":"software-contract-fixture"}')
+    manifest.write_text(json.dumps(provider, separators=(",", ":")))
     worker = tmp_path / "fixture-worker.py"
+    # A mapping provider runs in its own interpreter and cannot import chemlab,
+    # so the keys it has to echo are digested here and handed over as literals.
+    keys = {"CCCC=O": digest({"product": "CCCC=O", "precursors": ["CCCCO"]})}
     worker.write_text(
-        "import json,sys\nfrom chemlab.records import digest\n"
+        "import json,sys\n"
         "q=json.load(open(sys.argv[1]))\nm=json.load(open(sys.argv[4]))\n"
-        f"mapped={ANALOG!r}\n"
-        "raw={'provider_manifest':m,'provider_ref':digest(m),'results':["
-        "{'input':r,'input_key':digest(r),'status':'ok',"
+        f"mapped={ANALOG!r}\nkeys={keys!r}\nprovider_ref={digest(provider)!r}\n"
+        "raw={'provider_manifest':m,'provider_ref':provider_ref,'results':["
+        "{'input':r,'input_key':keys[r['product']],'status':'ok',"
         "'raw_prediction':{'mapped_rxn':mapped}} for r in q]}\n"
         "json.dump(raw,open(sys.argv[2],'w'))\n"
     )

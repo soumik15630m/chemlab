@@ -54,6 +54,7 @@ function renderResult(row){const root=$("result");root.className="panel";root.re
   const result=row.result, run=result.objects[result.run_ref].payload, stats=element("div",undefined,"stats");
   for(const [label,value] of [["Candidate routes",run.search.candidate_routes_found],["Logical expansions",run.search.logical_expansions],["Search model calls",run.search.actual_inferences],["Cache hits",run.search.cache_hits]]){const stat=element("div");stat.append(element("strong",String(value)),element("span",label));stats.append(stat);}root.append(stats);
   root.append(element("p","Search stopped: "+run.search.termination_reason.replaceAll("_"," ")+(run.search.exhausted_limit?" / "+run.search.exhausted_limit:"")));
+  if(run.search.depth_limited_expansions)root.append(element("p","The maximum depth refused "+run.search.depth_limited_expansions+" otherwise expandable step(s) across "+run.search.depth_limited_molecules.length+" molecule(s). A larger maximum depth may reach routes this run could not.","notice"));
   if(run.search.error)root.append(element("p",run.search.error,"notice"));
   if(run.experimental)root.append(element("p","Computational fixture run: these records are test data, not model-generated chemical evidence.","notice"));
   const download=element("a","Download complete evidence bundle");download.href="/api/runs/"+row.id+"/bundle";const downloads=element("div",undefined,"download-actions");downloads.append(download,downloadLink("Download PDF report","/api/runs/"+row.id+"/report.pdf"));root.append(downloads);

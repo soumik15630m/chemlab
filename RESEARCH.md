@@ -31,8 +31,10 @@ Real-model routes and exact replay are recorded in
 `evaluation/reports/precedent-replay.json`. Older reports remain immutable. During
 development, replay correctly exposed a changed check set; the verifier policy
 was versioned rather than overwriting earlier reports. The active policy is
-verification-v1.2 (including score reconstruction and disconnected-fragment
-mapping binding).
+verification-v1.4 (adding, over v1.2's score reconstruction and
+disconnected-fragment mapping binding, a step binding that compares against the
+input the manifest's declared spelling produces rather than against the
+canonical identity as a string).
 
 ## R002 - Mutation-sensitive contract tests
 

@@ -10,13 +10,19 @@ import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from rdkit import Chem, rdBase
 from syntheseus import BackwardReactionModel, Bag, SingleProductReaction
 from syntheseus import Molecule as SMolecule
 
-from chemlab.adapters.sdk import PredictionProvider, validate_files, validate_tokenization
+from chemlab.adapters.sdk import (
+    PredictionProvider,
+    UnsupportedInput,
+    validate_files,
+    validate_tokenization,
+)
+from chemlab.adapters.spelling import bare_organic_spelling
 from chemlab.chemistry import require_molecule, require_stable_molecule
 from chemlab.records import (
     Candidate,
@@ -187,6 +193,26 @@ class Backend:
         ]
 
 
+def effective_input(manifest: ModelManifest, smiles: str) -> str:
+    """The exact string this manifest hands the model for this molecule.
+
+    One definition, because the verifier re-derives it to bind a step to its
+    prediction record. A second implementation anywhere would let a step bind
+    to an input the declared setting does not actually produce.
+    """
+    mol = require_stable_molecule(smiles)
+    molecule = Chem.MolFromSmiles(mol.canonical_smiles)
+    supported = manifest.supported_atomic_numbers
+    if supported and any(a.GetAtomicNum() not in supported for a in molecule.GetAtoms()):
+        raise UnsupportedInput("unsupported_input: model manifest does not support an element")
+    if manifest.preprocessing == "remove_stereo":
+        Chem.RemoveStereochemistry(molecule)
+        return str(Chem.MolToSmiles(molecule))
+    if manifest.preprocessing == "bare_organic_spelling":
+        return bare_organic_spelling(mol.canonical_smiles)
+    return mol.canonical_smiles
+
+
 class ModelService:
     def __init__(self, store: Store, manifest_ref: str):
         self.store = store
@@ -197,15 +223,7 @@ class ModelService:
         self.cache_hits = 0
 
     def effective(self, smiles: str) -> str:
-        mol = require_stable_molecule(smiles)
-        molecule = Chem.MolFromSmiles(mol.canonical_smiles)
-        supported = self.manifest.supported_atomic_numbers
-        if supported and any(a.GetAtomicNum() not in supported for a in molecule.GetAtoms()):
-            raise ValueError("unsupported_input: model manifest does not support an element")
-        if self.manifest.preprocessing == "remove_stereo":
-            Chem.RemoveStereochemistry(molecule)
-            return Chem.MolToSmiles(molecule)
-        return mol.canonical_smiles
+        return effective_input(self.manifest, smiles)
 
     def settings(self) -> dict[str, Any]:
         packages = {"syntheseus": importlib.metadata.version("syntheseus")}
@@ -302,6 +320,10 @@ class ModelService:
                     status="ok",
                     settings=self.settings(),
                 )
+            except UnsupportedInput:
+                # Not a prediction and not a failure: the caller decides whether
+                # an unexpandable molecule ends a branch or ends the run.
+                raise
             except Exception as exc:
                 prediction = Prediction(
                     manifest_ref=self.manifest_ref,
@@ -378,11 +400,28 @@ class ModelService:
 
 
 class SearchModel(BackwardReactionModel):
-    def __init__(self, service: ModelService, count: int):
+    def __init__(
+        self,
+        service: ModelService,
+        count: int,
+        precedent: Any | None = None,
+        policy: str = "disabled",
+    ):
         super().__init__(use_cache=True, default_num_results=count)
         self.service = service
+        self.precedent = precedent if policy != "disabled" else None
+        self.policy = policy if precedent is not None else "disabled"
         self.logical_expansions = 0
+        self.model_expansions = 0
+        self.unsupported_expansions = 0
+        self.unsupported_molecules: list[str] = []
         self.prediction_refs: list[str] = []
+
+    @property
+    def route_source(self) -> str:
+        if self.policy == "disabled":
+            return self.service.manifest.name
+        return f"{self.service.manifest.name} with reported precedent ({self.policy})"
 
     def __call__(self, inputs: list[SMolecule], num_results: int | None = None):
         self.logical_expansions += len(inputs)
@@ -391,7 +430,24 @@ class SearchModel(BackwardReactionModel):
     def _get_reactions(self, inputs: list[SMolecule], num_results: int):
         batches = []
         for mol in inputs:
-            ref, prediction = self.service.backward(mol.smiles, num_results)
+            reported: list[DeterministicReaction] = []
+            if self.precedent is not None:
+                reported = self.precedent.expand(require_molecule(mol.smiles).canonical_smiles)
+                if reported and self.policy == "corpus_first":
+                    # A recorded preparation exists; no inference is spent on this molecule.
+                    batches.append(reported)
+                    continue
+            self.model_expansions += 1
+            try:
+                ref, prediction = self.service.backward(mol.smiles, num_results)
+            except UnsupportedInput:
+                # The checkpoint cannot be asked about this molecule. It yields no
+                # children, so no route can reach a terminal through it; the count
+                # is reported so reduced coverage stays visible.
+                self.unsupported_expansions += 1
+                self.unsupported_molecules.append(require_molecule(mol.smiles).canonical_smiles)
+                batches.append([])
+                continue
             self.prediction_refs.append(ref)
             if prediction.status == "error":
                 raise RuntimeError(prediction.error)
@@ -424,6 +480,15 @@ class SearchModel(BackwardReactionModel):
                             "contributors": contributors[key],
                         },
                     )
+                )
+            if reported:
+                # Reported steps keep their lower band; order stays fully determined.
+                results = sorted(
+                    reported + results,
+                    key=lambda r: (
+                        cast(dict[str, Any], r.metadata)["chemlab_cost"],
+                        tuple(sorted(m.smiles for m in r.reactants)),
+                    ),
                 )
             batches.append(results)
         return batches

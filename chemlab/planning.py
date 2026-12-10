@@ -15,6 +15,7 @@ from syntheseus.search.mol_inventory import BaseMolInventory
 from syntheseus.search.node_evaluation.common import ConstantNodeEvaluator
 
 from chemlab.adapters.models import ModelService, SearchModel
+from chemlab.adapters.precedent import PrecedentExpander
 from chemlab.chemistry import require_molecule
 from chemlab.records import (
     Occurrence,
@@ -81,14 +82,26 @@ def extract_route(graph, nodes, source: str) -> Route:
             reaction = selected[0]
             children = sorted(graph.successors(reaction), key=lambda n: n.mol.smiles)
             precursors = tuple(visit(n, ancestors | {identity.canonical_smiles}) for n in children)
-            total_cost += reaction.reaction.metadata["chemlab_cost"]
+            metadata = reaction.reaction.metadata
+            total_cost += metadata["chemlab_cost"]
+            provenance: dict[str, Any] = (
+                {
+                    "library_ref": metadata["library_ref"],
+                    "library_source": metadata["library_source"],
+                    "library_row": metadata["library_row"],
+                }
+                if metadata.get("library_ref")
+                else {
+                    "prediction_ref": metadata["prediction_ref"],
+                    "candidate_index": metadata["candidate_index"],
+                }
+            )
             steps.append(
                 Step(
                     id=f"s{len(steps)}",
                     product_id=mid,
                     precursor_ids=precursors,
-                    prediction_ref=reaction.reaction.metadata["prediction_ref"],
-                    candidate_index=reaction.reaction.metadata["candidate_index"],
+                    **provenance,
                 )
             )
         return mid
@@ -114,7 +127,31 @@ class BudgetedRetroStar(RetroStarSearch):
         self.discoveries: Counter[str] = Counter()
         self.provenance: dict[str, list[Route]] = {}
         self.last_nodes = -1
+        self.depth_limited = 0
+        self.depth_limited_molecules: set[str] = set()
         super().__init__(reaction_model=model, **kwargs)
+
+    def can_expand_node(self, node, graph) -> bool:
+        """Count what the depth cap refused, without changing what it refuses.
+
+        Asked through the public predicate with the cap lifted for this one
+        node, rather than by re-deriving upstream's eligibility rules here: a
+        second copy of those rules would drift from the version we pin.
+        """
+        allowed = super().can_expand_node(node, graph)
+        if allowed or node.is_expanded or node.depth < self.max_expansion_depth:
+            return allowed
+        cap = self.max_expansion_depth
+        self.max_expansion_depth = node.depth + 1
+        try:
+            expandable_if_deeper = super().can_expand_node(node, graph)
+        finally:
+            self.max_expansion_depth = cap
+        if expandable_if_deeper:
+            self.depth_limited += 1
+            if isinstance(node, OrNode):
+                self.depth_limited_molecules.add(node.mol.smiles)
+        return allowed
 
     def stable_node_key(self, node, graph):
         path = []
@@ -162,7 +199,7 @@ class BudgetedRetroStar(RetroStarSearch):
         for nodes in iter_routes_cost_order(graph, max_routes=2**31 - 1):
             if any(isinstance(n, OrNode) and not n.has_solution for n in nodes):
                 continue
-            route = extract_route(graph, nodes, self.model.service.manifest.name)
+            route = extract_route(graph, nodes, self.model.route_source)
             identity = route_identity(route)
             if identity not in self.discovered:
                 self.discovered[identity] = route
@@ -204,9 +241,17 @@ class BudgetedRetroStar(RetroStarSearch):
         return False
 
 
-def search(target: str, config: RunConfig, service: ModelService, stock: Stock) -> SearchResult:
+def search(
+    target: str,
+    config: RunConfig,
+    service: ModelService,
+    stock: Stock,
+    library: Any | None = None,
+) -> SearchResult:
     target = require_molecule(target).canonical_smiles
-    model = SearchModel(service, config.prediction_count)
+    policy = config.precedent_policy if library is not None else "disabled"
+    expander = PrecedentExpander(library) if policy != "disabled" else None
+    model = SearchModel(service, config.prediction_count, expander, policy)
     if target in stock.identities:
         route = Route(
             root_id="m0",
@@ -223,6 +268,7 @@ def search(target: str, config: RunConfig, service: ModelService, stock: Stock) 
             logical_expansions=0,
             actual_inferences=0,
             cache_hits=0,
+            precedent_policy=policy,
         )
     algorithm = BudgetedRetroStar(
         config,
@@ -260,4 +306,13 @@ def search(target: str, config: RunConfig, service: ModelService, stock: Stock) 
         cache_hits=service.cache_hits + int(model.num_calls(count_cache=True) - model.num_calls()),
         prediction_refs=tuple(sorted(set(model.prediction_refs))),
         error=error,
+        precedent_policy=policy,
+        precedent_expansions=expander.expansions if expander else 0,
+        precedent_reactions=expander.reactions if expander else 0,
+        model_expansions=model.model_expansions,
+        library_refs=tuple(sorted(expander.library_refs)) if expander else (),
+        unsupported_expansions=model.unsupported_expansions,
+        unsupported_molecules=tuple(sorted(set(model.unsupported_molecules))),
+        depth_limited_expansions=algorithm.depth_limited,
+        depth_limited_molecules=tuple(sorted(algorithm.depth_limited_molecules)),
     )

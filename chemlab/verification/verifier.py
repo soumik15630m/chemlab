@@ -5,7 +5,8 @@ from typing import Any
 
 from rdchiral.main import rdchiralRunText
 
-from chemlab.adapters.models import ModelService, score_cost
+from chemlab.adapters.models import ModelService, effective_input, score_cost
+from chemlab.adapters.precedent import PRECEDENT_STEP_COST
 from chemlab.chemistry import require_molecule, require_stable_molecule
 from chemlab.chemistry.identity import mapping_status
 from chemlab.evidence.checks import forward_check, load_stock, precedent_lookup
@@ -19,6 +20,7 @@ from chemlab.records import (
     RunConfig,
     Status,
     StructuralStatus,
+    VerificationPolicy,
     VerificationReport,
     digest,
 )
@@ -34,12 +36,24 @@ def disposition(checks: list[Check]) -> StructuralStatus:
     return "verified"
 
 
+def verification_policy(forward_profile: str) -> VerificationPolicy:
+    """The label whose meaning this verifier has.
+
+    A stronger instrument is recorded as its own policy rather than silently
+    changing an older one's meaning: v1.3 added the required round trip, and
+    v1.4/v1.5 bind a step to the input the manifest's declared spelling
+    produces, which v1.2/v1.3 could not do at all.
+    """
+    return "verification-v1.5" if forward_profile == "round-trip-required" else "verification-v1.4"
+
+
 def verify(
     store: Store,
     serialized: Any,
     target: str,
     config: RunConfig,
     forward: ModelService | None = None,
+    library: Any | None = None,
 ) -> VerificationReport:
     try:
         route_hash = digest(serialized)
@@ -48,7 +62,9 @@ def verify(
             route_hash=digest({"invalid_source_representation": repr(serialized)}),
             target=target,
             stock_ref=config.stock_ref,
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status="rejected",
             forward_status="incomplete",
             checks=(Check(name="schema", status="fail", reason=f"noncanonical_input: {exc}"),),
@@ -90,7 +106,14 @@ def verify(
             route_hash=route_hash,
             target=target,
             stock_ref=config.stock_ref,
+            # A required round trip is a stronger instrument, so it is recorded
+            # as its own policy rather than silently changing v1.2's meaning.
+            # v1.4/v1.5 bind a step to the input the manifest's declared
+            # spelling produces; under v1.2/v1.3 a respelled product could not
+            # bind at all, so a report cannot carry the older label.
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status=structural,
             forward_status=forward_status,
             checks=tuple(checks),
@@ -107,7 +130,14 @@ def verify(
             route_hash=route_hash,
             target=target,
             stock_ref=config.stock_ref,
+            # A required round trip is a stronger instrument, so it is recorded
+            # as its own policy rather than silently changing v1.2's meaning.
+            # v1.4/v1.5 bind a step to the input the manifest's declared
+            # spelling produces; under v1.2/v1.3 a respelled product could not
+            # bind at all, so a report cannot carry the older label.
+            policy=verification_policy(config.forward_profile),
             mapping_profile=config.mapping_profile,
+            forward_profile=config.forward_profile,
             structural_status="rejected",
             forward_status="incomplete",
             checks=(Check(name="schema", status="fail", reason=str(exc)),),
@@ -181,44 +211,108 @@ def verify(
         add("stock", "fail", str(exc))
     for step in route.steps:
         try:
-            prediction = Prediction.model_validate(store.prediction(step.prediction_ref))
-            manifest = ModelManifest.model_validate(
-                store.get(prediction.manifest_ref, "model_manifest")
-            )
-            if prediction.status != "ok" or prediction.manifest_ref != config.backward_manifest:
-                raise ValueError("Wrong model binding or failed source prediction")
-            if prediction.requested_count != config.prediction_count:
-                raise ValueError("Source prediction count differs from the run configuration")
-            source = [c for c in prediction.candidates if c.index == step.candidate_index]
-            if len(source) != 1 or not isinstance(source[0], Candidate):
-                raise ValueError("Missing successful source candidate")
-            candidate = source[0]
-            if prediction.effective_input != candidate.product.canonical_smiles:
-                raise ValueError("Candidate product is not the effective inference input")
-            if candidate.product.canonical_smiles != identities[step.product_id]:
-                raise ValueError("Prediction product identity differs from exported product")
+            manifest = None
             exported = {identities[mid] for mid in step.precursor_ids}
-            authoritative = {
-                require_stable_molecule(m.original_smiles).canonical_smiles
-                for m in candidate.precursors
-            }
-            if exported != authoritative:
-                raise ValueError("Export changed the authoritative precursor dependencies")
-            if len(exported) != len(step.precursor_ids):
-                raise ValueError(
-                    "Duplicate dependency occurrences; use unique availability dependencies"
+            if step.library_ref is not None:
+                if library is None:
+                    raise IntegrityError(
+                        "Route cites reported precedent without a bound reaction library"
+                    )
+                if step.library_ref != library.manifest_ref:
+                    raise ValueError("Step cites a different reaction library")
+                row = library.row(str(step.library_source), int(step.library_row or 0))
+                record = row["record"]
+                if record["product"] != identities[step.product_id]:
+                    raise ValueError("Reported product identity differs from exported product")
+                reported = set(record["precursors"])
+                if exported != reported:
+                    raise ValueError("Export changed the reported precursor dependencies")
+                if len(exported) != len(step.precursor_ids):
+                    raise ValueError(
+                        "Duplicate dependency occurrences; use unique availability dependencies"
+                    )
+                if identities[step.product_id] in reported:
+                    raise ValueError("Reported product is also a listed precursor")
+                authoritative = reported
+                candidate = Candidate(
+                    index=0,
+                    product=require_stable_molecule(record["product"]),
+                    precursors=tuple(require_stable_molecule(s) for s in sorted(reported)),
+                    score=PRECEDENT_STEP_COST,
+                    cost=PRECEDENT_STEP_COST,
+                    mapped_reaction=(
+                        record["mapped_reaction"] if record["mapping_status"] == "pass" else None
+                    ),
                 )
-            if candidate.cost != score_cost(candidate.score, manifest):
-                raise ValueError("Candidate cost transformation mismatch")
-            candidates[step.id] = candidate
-            templates[step.id] = manifest.templates.get(str(candidate.template_id))
-            add(
-                f"binding:{step.id}",
-                "pass",
-                "matches_immutable_adapter_candidate",
-                evidence=(step.prediction_ref, prediction.manifest_ref),
-                inputs={"candidate_index": step.candidate_index},
-            )
+                candidates[step.id] = candidate
+                templates[step.id] = None
+                # A library manifest hash is not a store address; it stays out of evidence.
+                binding_inputs = {
+                    "library_ref": step.library_ref,
+                    "library_source": step.library_source,
+                    "library_row": step.library_row,
+                    "reference": row["reference"],
+                    "raw_sha256": row["raw_sha256"],
+                    "patent": record["patent"],
+                }
+                add(
+                    f"binding:{step.id}",
+                    "pass",
+                    "matches_preserved_reported_source_row",
+                    inputs=binding_inputs,
+                )
+                add(
+                    f"reported_scope:{step.id}",
+                    "unknown",
+                    "reported_patent_claim_is_not_experimental_confirmation",
+                    mandatory=False,
+                    inputs={"library_ref": step.library_ref},
+                )
+            else:
+                prediction = Prediction.model_validate(store.prediction(str(step.prediction_ref)))
+                manifest = ModelManifest.model_validate(
+                    store.get(prediction.manifest_ref, "model_manifest")
+                )
+                if prediction.status != "ok" or prediction.manifest_ref != config.backward_manifest:
+                    raise ValueError("Wrong model binding or failed source prediction")
+                if prediction.requested_count != config.prediction_count:
+                    raise ValueError("Source prediction count differs from the run configuration")
+                source = [c for c in prediction.candidates if c.index == step.candidate_index]
+                if len(source) != 1 or not isinstance(source[0], Candidate):
+                    raise ValueError("Missing successful source candidate")
+                candidate = source[0]
+                # The effective input is re-derived from the manifest rather than
+                # compared as a string to the identity: a manifest that declares a
+                # spelling hands the model a different string for the same
+                # molecule, and a step must bind to the input that setting
+                # actually produces - not to any other spelling of it.
+                if prediction.effective_input != effective_input(
+                    manifest, candidate.product.canonical_smiles
+                ):
+                    raise ValueError("Candidate product is not the effective inference input")
+                if candidate.product.canonical_smiles != identities[step.product_id]:
+                    raise ValueError("Prediction product identity differs from exported product")
+                authoritative = {
+                    require_stable_molecule(m.original_smiles).canonical_smiles
+                    for m in candidate.precursors
+                }
+                if exported != authoritative:
+                    raise ValueError("Export changed the authoritative precursor dependencies")
+                if len(exported) != len(step.precursor_ids):
+                    raise ValueError(
+                        "Duplicate dependency occurrences; use unique availability dependencies"
+                    )
+                if candidate.cost != score_cost(candidate.score, manifest):
+                    raise ValueError("Candidate cost transformation mismatch")
+                candidates[step.id] = candidate
+                templates[step.id] = manifest.templates.get(str(candidate.template_id))
+                add(
+                    f"binding:{step.id}",
+                    "pass",
+                    "matches_immutable_adapter_candidate",
+                    evidence=(str(step.prediction_ref), prediction.manifest_ref),
+                    inputs={"candidate_index": step.candidate_index},
+                )
             status, reason = mapping_status(candidate.mapped_reaction)
             if candidate.mapped_reaction and status == "pass":
                 reactants, product = candidate.mapped_reaction.split(">>")
@@ -238,13 +332,15 @@ def verify(
                 status,
                 reason,
                 mandatory=mapping_mandatory,
-                evidence=(step.prediction_ref,),
+                evidence=(step.prediction_ref,) if step.prediction_ref else (),
                 settings={"quarantined": status == "fail"},
             )
             coverage["checked" if status in ("pass", "fail") else "missing"] += 1
             if status == "fail":
                 coverage["failed"] += 1
-            if manifest.kind == "template_based":
+            if manifest is None:
+                add(f"template:{step.id}", "not_applicable", "reported_source_row")
+            elif manifest.kind == "template_based":
                 template = manifest.templates.get(str(candidate.template_id))
                 if template is None:
                     raise ValueError("Candidate template is absent from bound vocabulary")
@@ -253,7 +349,9 @@ def verify(
                 else:
                     try:
                         outcomes = rdchiralRunText(
-                            template, prediction.effective_input, **manifest.template_settings
+                            template,
+                            candidate.product.canonical_smiles,
+                            **manifest.template_settings,
                         )
                         allowed = [
                             {require_molecule(s).canonical_smiles for s in output.split(".")}
@@ -290,11 +388,18 @@ def verify(
                 f"forward:{step.id}",
                 "not_checked",
                 "structural_failure_or_missing_binding",
-                mandatory=False,
+                # Short-circuited on purpose. Under a required round trip the
+                # skipped check still counts, so a missing binding cannot pass.
+                mandatory=config.forward_profile == "round-trip-required",
             )
             precedent[step.id] = {"status": "not_checked"}
         else:
-            result = forward_check(forward, candidates[step.id], config.forward_k)
+            result = forward_check(
+                forward,
+                candidates[step.id],
+                config.forward_k,
+                mandatory=config.forward_profile == "round-trip-required",
+            )
             checks.append(result.model_copy(update={"name": f"forward:{step.id}"}))
             precedent[step.id] = precedent_lookup(
                 store, config.corpus_ref, candidates[step.id], templates.get(step.id)

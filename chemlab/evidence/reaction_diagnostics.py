@@ -239,21 +239,31 @@ def diagnose_route(bundle: dict[str, Any], route_ref: str) -> dict[str, Any]:
     nodes = {node.id: node.molecule.canonical_smiles for node in route.molecules}
     steps = []
     for step in route.steps:
-        prediction = Prediction.model_validate(_payload(objects, step.prediction_ref, "prediction"))
-        candidates = [c for c in prediction.candidates if c.index == step.candidate_index]
-        if (
-            prediction.status != "ok"
-            or len(candidates) != 1
-            or not isinstance(candidates[0], Candidate)
-        ):
-            raise IntegrityError("Diagnostic step has no successful bound candidate")
-        candidate = candidates[0]
-        product = candidate.product.canonical_smiles
-        precursors = tuple(m.canonical_smiles for m in candidate.precursors)
-        if product != nodes[step.product_id] or set(precursors) != {
-            nodes[mid] for mid in step.precursor_ids
-        }:
-            raise IntegrityError("Diagnostic candidate differs from exported transformation")
+        if step.prediction_ref is None:
+            # Reported step: the route's own occurrences are the bound transformation,
+            # and no adapter mapping exists to observe bond edits from.
+            mapped_reaction = None
+            product = nodes[step.product_id]
+            precursors = tuple(sorted(nodes[mid] for mid in step.precursor_ids))
+        else:
+            prediction = Prediction.model_validate(
+                _payload(objects, step.prediction_ref, "prediction")
+            )
+            candidates = [c for c in prediction.candidates if c.index == step.candidate_index]
+            if (
+                prediction.status != "ok"
+                or len(candidates) != 1
+                or not isinstance(candidates[0], Candidate)
+            ):
+                raise IntegrityError("Diagnostic step has no successful bound candidate")
+            candidate = candidates[0]
+            mapped_reaction = candidate.mapped_reaction
+            product = candidate.product.canonical_smiles
+            precursors = tuple(m.canonical_smiles for m in candidate.precursors)
+            if product != nodes[step.product_id] or set(precursors) != {
+                nodes[mid] for mid in step.precursor_ids
+            }:
+                raise IntegrityError("Diagnostic candidate differs from exported transformation")
         checks = [c for c in report.checks if c.name == f"forward:{step.id}"]
         forward: dict[str, Any] = {
             "status": "unknown",
@@ -296,7 +306,7 @@ def diagnose_route(bundle: dict[str, Any], route_ref: str) -> dict[str, Any]:
                 "precursors": list(precursors),
                 "chemical_assessment": "unresolved",
                 "atom_inventory": atom_inventory(product, precursors),
-                "mapped_edits": mapped_edits(product, precursors, candidate.mapped_reaction),
+                "mapped_edits": mapped_edits(product, precursors, mapped_reaction),
                 "forward_representation": forward,
                 "recorded_forward_status": checks[0].status if len(checks) == 1 else "not_checked",
                 "recorded_precedent": report.precedent.get(step.id, {}),

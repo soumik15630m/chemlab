@@ -5,6 +5,7 @@ import platform
 import threading
 import uuid
 from collections import Counter
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from typing import Any
 
@@ -29,6 +30,14 @@ class Application:
             self._models[ref] = ModelService(self.store, ref)
         return self._models[ref]
 
+    def reaction_library(self, config: RunConfig):
+        """Open the bound reported-reaction library, validating its pinned hashes."""
+        from chemlab.evidence.chemical_service import open_source_library
+
+        if config.precedent_policy == "disabled" or not config.knowledge_ref:
+            return None
+        return open_source_library(self.store, config.knowledge_ref)
+
     def prepare(self, target: str, config: RunConfig) -> str:
         target = require_stable_molecule(target).canonical_smiles
         backward = ModelManifest.model_validate(
@@ -41,7 +50,9 @@ class Application:
                 "Baseline search requires a fixed realization; "
                 "independent stochastic search is not configured"
             )
-        if backward.preprocessing != "identity":
+        # Re-spelling is admissible because every substitution is kept only if
+        # the string still parses to the same identity; stereo removal is not.
+        if backward.preprocessing not in ("identity", "bare_organic_spelling"):
             raise ValueError(
                 "Information-losing backward preprocessing is unsupported by the baseline"
             )
@@ -56,6 +67,8 @@ class Application:
             corpus = self.store.get(config.corpus_ref, "corpus")
             if corpus["partition"] == "final_reference":
                 raise ValueError("Final-reference corpus is not available to planning/evidence")
+        if config.precedent_policy != "disabled":
+            self.reaction_library(config)
         config_ref = self.store.put("run_config", config)
         run_id = uuid.uuid4().hex
         with self.store.connect() as conn:
@@ -83,14 +96,27 @@ class Application:
                 forward = self.model(config.forward_manifest) if config.forward_manifest else None
                 if forward:
                     forward.actual_inferences = forward.cache_hits = 0
-                result = search(target, config, backward, load_stock(self.store, config.stock_ref))
-                evaluated = [
-                    (
-                        route,
-                        verify(self.store, route.model_dump(mode="json"), target, config, forward),
-                    )
-                    for route in result.routes
-                ]
+                stock = load_stock(self.store, config.stock_ref)
+                with ExitStack() as stack:
+                    library = self.reaction_library(config)
+                    if library is not None:
+                        # One session binds search and verification to unchanged index bytes.
+                        library = stack.enter_context(library.session())
+                    result = search(target, config, backward, stock, library)
+                    evaluated = [
+                        (
+                            route,
+                            verify(
+                                self.store,
+                                route.model_dump(mode="json"),
+                                target,
+                                config,
+                                forward,
+                                library,
+                            ),
+                        )
+                        for route in result.routes
+                    ]
                 versions = {
                     name: importlib.metadata.version(name)
                     for name in ("rdkit", "rdchiral", "syntheseus", "pydantic", "fastapi")
@@ -102,6 +128,7 @@ class Application:
                     "forward_manifest_ref": config.forward_manifest,
                     "stock_ref": config.stock_ref,
                     "corpus_ref": config.corpus_ref,
+                    "knowledge_ref": config.knowledge_ref,
                     "search": result.model_dump(mode="json"),
                     "software": {**versions, "python": platform.python_version()},
                     "backward_execution": backward.settings(),

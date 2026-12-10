@@ -225,6 +225,19 @@ def report_pdf(bundle: dict[str, Any]) -> bytes:
                     )
                 )
                 story.append(para("Product: " + molecules[step.product_id], "ChemMono"))
+                if step.library_ref:
+                    story.append(
+                        para(
+                            "Step origin: reported reaction row "
+                            f"{step.library_source}:{step.library_row} in library "
+                            f"{step.library_ref[:16]}. A recorded patent claim was used in "
+                            "place of a model proposal. A reported claim is not an "
+                            "experimental confirmation and its feasibility is unresolved.",
+                            "ChemSmall",
+                        )
+                    )
+                else:
+                    story.append(para("Step origin: model proposal", "ChemSmall"))
                 precedent = report.precedent.get(step.id, {})
                 if isinstance(precedent, dict):
                     lookup = precedent.get("status", "not recorded")

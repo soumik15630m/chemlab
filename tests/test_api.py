@@ -74,3 +74,31 @@ def test_unstable_stereo_input_cannot_be_depicted_or_saved_as_an_admitted_stock(
             ).status_code
             == 400
         )
+
+
+def test_the_run_view_only_reads_search_fields_the_record_declares():
+    """The view is static JS with no test harness; this binds it to the record.
+
+    A field renamed or removed in SearchResult would otherwise leave the browser
+    silently reading undefined and showing nothing.
+    """
+    import re
+    from pathlib import Path
+
+    import chemlab
+    from chemlab.records import SearchResult
+
+    source = (Path(chemlab.__file__).parent / "web" / "app.js").read_text(encoding="ascii")
+    referenced = set(re.findall(r"run\.search\.([A-Za-z_][A-Za-z0-9_]*)", source))
+    assert referenced, "the run view reads no search fields at all"
+    assert not referenced - set(SearchResult.model_fields)
+
+
+def test_the_run_view_surfaces_what_the_depth_limit_refused():
+    from pathlib import Path
+
+    import chemlab
+
+    source = (Path(chemlab.__file__).parent / "web" / "app.js").read_text(encoding="ascii")
+    assert "run.search.depth_limited_expansions" in source
+    assert "run.search.depth_limited_molecules" in source
